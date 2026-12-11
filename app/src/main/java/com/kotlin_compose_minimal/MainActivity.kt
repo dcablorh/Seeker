@@ -114,6 +114,11 @@ class MainActivity : ComponentActivity() {
                             Text("Devnet live path  •  Signatures only from the wallet",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Data by CoinGecko API",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
