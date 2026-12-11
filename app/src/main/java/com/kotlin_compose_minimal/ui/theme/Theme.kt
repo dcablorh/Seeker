@@ -1,58 +1,42 @@
 package com.kotlin_compose_minimal.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
+private val ColorErrorSurface = androidx.compose.ui.graphics.Color(0xFF3A2420)
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val FieldColors = darkColorScheme(
+    primary = Lime,
+    onPrimary = Ink,
+    primaryContainer = Moss,
+    onPrimaryContainer = Lime,
+    secondary = Muted,
+    onSecondary = Ink,
+    secondaryContainer = Raised,
+    onSecondaryContainer = Paper,
+    tertiary = Warm,
+    onTertiary = Ink,
+    tertiaryContainer = WarnSurface,
+    onTertiaryContainer = Warm,
+    background = Ink,
+    onBackground = Paper,
+    surface = Graphite,
+    onSurface = Paper,
+    surfaceContainer = Graphite,
+    surfaceContainerLow = Ink,
+    surfaceContainerHigh = Raised,
+    surfaceVariant = Raised,
+    onSurfaceVariant = Muted,
+    outline = androidx.compose.ui.graphics.Color(0xFF788675),
+    outlineVariant = Rule,
+    error = Rose,
+    onError = Ink,
+    errorContainer = ColorErrorSurface,
+    onErrorContainer = Rose,
 )
 
 @Composable
-fun KotlinComposeMinimalTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+fun KotlinComposeMinimalTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = FieldColors, typography = FieldTypography, content = content)
 }

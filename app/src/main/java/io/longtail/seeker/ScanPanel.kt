@@ -2,6 +2,7 @@ package io.longtail.seeker
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,11 +10,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,11 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontFamily
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.coroutines.CancellationException
@@ -53,6 +51,11 @@ private data class Market(
     val demo: Boolean,
 )
 
+private enum class Recovery { None, Market, Proxy }
+private data class Feedback(
+    val title: String, val explanation: String, val tone: FieldTone, val recovery: Recovery = Recovery.None,
+)
+
 @Composable
 fun ScanPanel() {
     val context = LocalContext.current
@@ -63,7 +66,7 @@ fun ScanPanel() {
     var origin by rememberSaveable { mutableStateOf<String?>(null) }
     var request by remember { mutableStateOf<ScanInput?>(null) }
     var market by remember { mutableStateOf<Market?>(null) }
-    var status by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf<Feedback?>(null) }
     var lookup by remember { mutableStateOf<Job?>(null) }
     var photoPending by rememberSaveable { mutableStateOf(false) }
     var photoReading by remember { mutableStateOf(false) }
@@ -74,14 +77,14 @@ fun ScanPanel() {
         lookup?.cancel()
         request = null
         market = null
-        status = ""
+        status = null
     }
 
     fun inspect(value: String, isExample: Boolean) {
         clearUi()
         val input = try { ScanInput.parse(value) }
         catch (e: IllegalArgumentException) {
-            status = e.message ?: "Enter a valid Solana mint or transfer request."
+            status = Feedback("Check the code", e.message ?: "Enter a valid Solana mint or transfer request.", FieldTone.Error)
             return
         }
         focus.clearFocus()
@@ -91,12 +94,12 @@ fun ScanPanel() {
         when {
             isExample -> {
                 market = Market("USD Coin", "USDC", "1.00", "152000", "Example market data", null, true)
-                status = "Example only. No live market lookup."
+                status = Feedback("Offline example", "Illustrative values only. No network lookup or wallet action.", FieldTone.Info)
             }
-            mint == null -> status = "Native SOL request. No token market lookup needed."
-            proxyOrigin == null -> status = "Market data isn’t configured. Set up a proxy or try the marked example."
+            mint == null -> status = Feedback("Review the request", "This is a native SOL request. No token market lookup is needed.", FieldTone.Info)
+            proxyOrigin == null -> status = Feedback("Market data is offline", "Connect your team’s data proxy for CoinGecko lookups, or try a clearly marked example.", FieldTone.Warning, Recovery.Proxy)
             else -> {
-                status = "Checking CoinGecko market data…"
+                status = Feedback("Checking market data", "Waiting for your CoinGecko proxy. The transfer preview stays on this device.", FieldTone.Working)
                 lookup = scope.launch {
                     try {
                         val e = withContext(Dispatchers.IO) { MarketClient.lookup(proxyOrigin, mint) }
@@ -107,13 +110,13 @@ fun ScanPanel() {
                             safeText(e.optString("decision"), "Market data incomplete"),
                             safeText(e.optString("fetchedAt"), "unavailable"), false,
                         )
-                        status = "Market data available."
+                        status = Feedback("Market data received", "CoinGecko context is available below. This is not a quote or token-safety guarantee.", FieldTone.Ready)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: IllegalStateException) {
-                        status = e.message ?: "Market data is unavailable."
+                        status = Feedback("Could not load market data", e.message ?: "The proxy did not return a current result.", FieldTone.Warning, Recovery.Market)
                     } catch (_: Exception) {
-                        status = "Can’t reach the data proxy. Check your connection and retry."
+                        status = Feedback("Could not reach the proxy", "Check your connection and retry. No wallet or payment action took place.", FieldTone.Warning, Recovery.Market)
                     }
                 }
             }
@@ -127,9 +130,9 @@ fun ScanPanel() {
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         if (result.resultCode != Activity.RESULT_OK) {
             capture.delete()
-            status = "Photo not taken. You can still paste a code."
+            status = Feedback("Photo canceled", "Take another photo, paste a code, or try an offline example.", FieldTone.Info)
         } else {
-            status = "Reading QR photo…"
+            status = Feedback("Reading QR photo", "Looking for one QR code on this device.", FieldTone.Working)
             photoReading = true
             val version = ++cameraVersion
             scope.launch {
@@ -141,7 +144,7 @@ fun ScanPanel() {
                     }
                 } finally { photoReading = false }
                 if (version == cameraVersion) {
-                    if (decoded == null) status = "No QR code found. Frame it closer, retake, or paste."
+                    if (decoded == null) status = Feedback("No QR code found", "Frame the code closer and retake the photo, or paste the text directly.", FieldTone.Warning)
                     else {
                         code = decoded.take(1501)
                         inspect(code, false)
@@ -151,15 +154,17 @@ fun ScanPanel() {
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Inspect a QR code", style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() })
-            Text("Take a photo or paste a mint address or Solana Pay transfer request.")
-            Button(enabled = !photoPending && !photoReading, onClick = {
+    FieldPanel {
+        FieldStamp("01 / CAPTURE")
+        FieldHeading("Inspect a code")
+        Text("Use a QR photo, clipboard, or a Solana mint or payment request you type in.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FieldReticle(Modifier.fillMaxWidth())
+        Button(modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight), shape = ControlCorner,
+            enabled = !photoPending && !photoReading, onClick = {
                 val capture = ScanPhotoProvider.file(context)
                 if (capture.exists() && !capture.delete()) {
-                    status = "Couldn’t prepare a temporary photo. Paste a code instead."
+                    status = Feedback("Could not prepare the camera", "Paste a code or try an offline example.", FieldTone.Error)
                     return@Button
                 }
                 clearUi()
@@ -169,79 +174,124 @@ fun ScanPanel() {
                 intent.clipData = ClipData.newRawUri("temporary QR photo", ScanPhotoProvider.URI)
                 try {
                     photoPending = true
+                    status = Feedback("Waiting for camera", "Take a photo in your camera app or return to cancel.", FieldTone.Working)
                     photo.launch(intent)
                 } catch (_: RuntimeException) {
                     photoPending = false
-                    status = "Camera unavailable. Paste a code or use an example."
+                    status = Feedback("Camera unavailable", "Paste a code or use an offline example.", FieldTone.Warning)
                 }
-            }) { Text("Take QR photo") }
-            OutlinedTextField(
+        }) { Text(if (photoPending) "Camera open" else if (photoReading) "Reading photo" else "Take QR photo") }
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight), shape = ControlCorner,
+            onClick = {
+                val value = try {
+                    val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                    clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                } catch (_: SecurityException) { null }
+                if (value.isNullOrBlank()) {
+                    status = Feedback("No text to paste", "Copy a Solana mint or payment request, or enter one below.", FieldTone.Info)
+                } else {
+                    cameraVersion++
+                    clearUi()
+                    code = value.take(1501)
+                    status = Feedback("Clipboard text added", "Review the input and select Inspect input when you’re ready.", FieldTone.Info)
+                }
+            },
+        ) { Text("Paste from clipboard") }
+        OutlinedTextField(
                 value = code,
                 onValueChange = { code = it.take(1501); cameraVersion++; clearUi() },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Mint or Solana Pay request") },
+                shape = ControlCorner,
                 minLines = 1,
                 maxLines = 3,
             )
-            OutlinedButton(onClick = { cameraVersion++; inspect(code, false) }) { Text("Inspect input") }
-            TextButton(onClick = {
-                cameraVersion++; code = ScanInput.USDC; inspect(code, true)
-            }) { Text("Use offline token example") }
-            TextButton(onClick = {
-                cameraVersion++; code = ScanInput.DEMO_PAYMENT; inspect(code, true)
-            }) { Text("Use offline payment example") }
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight), shape = ControlCorner,
+            enabled = code.isNotBlank(),
+            onClick = { cameraVersion++; inspect(code, false) },
+        ) { Text("Inspect input") }
+    }
+    FieldReveal(status != null) {
+        status?.let { feedback ->
+            FieldStatus(feedback.title, feedback.explanation, feedback.tone, action = when (feedback.recovery) {
+                Recovery.None -> null
+                Recovery.Market -> { { TextButton(onClick = { inspect(code, false) }) { Text("Retry market lookup") } } }
+                Recovery.Proxy -> { { TextButton(onClick = { showProxy = true }) { Text("Set up data source") } } }
+            })
         }
     }
-    if (status.isNotEmpty()) Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    FieldPanel {
+        FieldStamp("OFFLINE / SAMPLES")
+        Text("Get a feel for the flow without a proxy or wallet.", style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { cameraVersion++; code = ScanInput.USDC; inspect(code, true) }) {
+            Text("Use offline token example")
+        }
+        TextButton(onClick = { cameraVersion++; code = ScanInput.DEMO_PAYMENT; inspect(code, true) }) {
+            Text("Use offline payment example")
+        }
+    }
     request?.takeIf { it.payment() }?.let { input ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (input.example) "DEMO REQUEST" else "UNVERIFIED REQUEST",
-                    style = MaterialTheme.typography.labelLarge)
-                val token = when (input.mint) {
-                    null -> " SOL"
-                    ScanInput.USDC -> " USDC"
-                    else -> " tokens"
-                }
-                Text("Transfer preview", style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() })
-                Detail("Amount", input.amount?.toPlainString()?.plus(token) ?: "Not specified")
-                input.label?.takeIf { it.isNotEmpty() }?.let { Detail("Label supplied by request", it) }
-                Detail("Recipient encoded in request", input.recipient)
-                input.mint?.let { Detail("Requested token mint", it) }
-                Text("A label doesn't verify the merchant. No transaction has been created or sent.")
+        FieldPanel {
+            FieldStamp(if (input.example) "DEMO REQUEST" else "UNVERIFIED REQUEST",
+                if (input.example) FieldTone.Info else FieldTone.Warning)
+            FieldHeading("Transfer preview")
+            val token = when (input.mint) {
+                null -> " SOL"
+                ScanInput.USDC -> " USDC"
+                else -> " tokens"
             }
+            Text("REQUESTED AMOUNT", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SelectionContainer {
+                Text(input.amount?.toPlainString()?.plus(token) ?: "Not specified",
+                    style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            input.label?.takeIf { it.isNotEmpty() }?.let { Detail("Label supplied by request", it) }
+            Detail("Recipient encoded in request", input.recipient, isIdentifier = true)
+            input.mint?.let { Detail("Requested token mint", it, isIdentifier = true) }
+            FieldStatus("Preview only", "A label doesn't verify the merchant. No transaction has been created or sent.", FieldTone.Info)
         }
     }
     market?.let { data ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (data.demo) "DEMO MARKET DATA" else "SOLANA MARKET DATA",
-                    style = MaterialTheme.typography.labelLarge)
-                Text("${data.name} · ${data.symbol}", style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() })
-                request?.mint?.let { Detail("Mint", it) }
-                Detail("Price in USD", formatUsd(data.price))
-                Detail("Reported pool reserves", formatUsd(data.reserve))
-                Detail("Market signal", data.signal)
-                Text("Reserves are not a quote. This does not detect scams or verify a recipient.")
-                if (data.demo) Text("Illustrative values. No CoinGecko response was fetched.")
-                else {
-                    TextButton(onClick = { uriHandler.openUri("https://www.coingecko.com/en/api") }) {
-                        Text("Data by CoinGecko API")
-                    }
-                    Text("Lookup time: ${data.lookupAt}", style = MaterialTheme.typography.bodySmall)
+        FieldPanel {
+            FieldStamp(if (data.demo) "DEMO MARKET DATA" else "SOLANA MARKET DATA")
+            FieldHeading("${data.name} · ${data.symbol}")
+            request?.mint?.let { Detail("Mint", it, isIdentifier = true) }
+            Detail("Price in USD", formatUsd(data.price))
+            Detail("Reported pool reserves", formatUsd(data.reserve))
+            Detail("Market signal", data.signal)
+            Text("Reserves are not a quote. This does not detect scams or verify a recipient.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (data.demo) {
+                Text("Illustrative values. No CoinGecko response was fetched.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                TextButton(onClick = { uriHandler.openUri("https://www.coingecko.com/en/api") }) {
+                    Text("Data by CoinGecko API")
                 }
+                Text("Lookup time: ${data.lookupAt}", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
-    OutlinedButton(onClick = { showProxy = true }) { Text("Configure market proxy") }
+    FieldPanel {
+        FieldStamp("02 / DATA SOURCE")
+        FieldHeading("Market data")
+        Text(if (origin == null) "Offline examples are available. Live lookup needs your team’s HTTPS data proxy."
+            else "A data proxy is configured for this session. Only public mints are sent for lookup.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = { showProxy = true }, shape = ControlCorner, modifier = Modifier.heightIn(min = ActionHeight)) {
+            Text("Configure market proxy")
+        }
+    }
     if (showProxy) {
         var draft by remember { mutableStateOf(origin.orEmpty()) }
         var error by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showProxy = false },
-            title = { Text("CoinGecko data proxy") },
+            shape = FieldCorner,
+            title = { Text("CoinGecko data proxy", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Use a team-controlled HTTPS origin. The public mint is the only scan data sent.")
@@ -249,6 +299,7 @@ fun ScanPanel() {
                         value = draft,
                         onValueChange = { draft = it.take(500); error = null },
                         label = { Text("HTTPS origin") },
+                        shape = ControlCorner,
                         singleLine = true,
                         isError = error != null,
                         supportingText = { error?.let { Text(it) } },
@@ -260,7 +311,7 @@ fun ScanPanel() {
                     try {
                         origin = if (draft.isBlank()) null else MarketClient.origin(draft)
                         cameraVersion++; clearUi(); showProxy = false
-                        status = if (origin == null) "Market proxy cleared." else "Proxy set. Inspect a mint to look it up."
+                        status = Feedback("Data source updated", if (origin == null) "Market proxy cleared." else "Proxy set. Inspect a mint to look it up.", FieldTone.Info)
                     } catch (e: IllegalArgumentException) { error = e.message }
                 }) { Text("Save") }
             },
@@ -270,10 +321,13 @@ fun ScanPanel() {
 }
 
 @Composable
-private fun Detail(label: String, value: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        SelectionContainer { Text(value, style = MaterialTheme.typography.bodyMedium) }
+private fun Detail(label: String, value: String, isIdentifier: Boolean = false) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer {
+            Text(value, style = MaterialTheme.typography.bodyMedium,
+                fontFamily = if (isIdentifier) FontFamily.Monospace else null)
+        }
     }
 }
 

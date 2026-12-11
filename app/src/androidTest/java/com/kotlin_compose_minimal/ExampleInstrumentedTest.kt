@@ -1,6 +1,9 @@
 package com.kotlin_compose_minimal
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.SystemClock
+import io.longtail.seeker.ScanInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,6 +43,22 @@ class ExampleInstrumentedTest {
         app.onNodeWithText("Check again").assertIsDisplayed().performClick()
         app.onNodeWithTag("wallet-connect").assertDoesNotExist()
         app.onNodeWithText("Sign test message").assertDoesNotExist()
+    }
+
+    @Test
+    fun clipboardStagesTextWithoutAutomaticallyInspectingOrOpeningWallet() {
+        app.activityRule.scenario.onActivity { activity ->
+            activity.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                ClipData.newPlainText("Demo mint", ScanInput.USDC),
+            )
+        }
+        app.onNodeWithText("Paste from clipboard").performScrollTo().performClick()
+        app.onNodeWithText("Clipboard text added").assertExists()
+        app.onNodeWithText("DEMO MARKET DATA").assertDoesNotExist()
+        app.onNodeWithText("Transfer preview").assertDoesNotExist()
+        app.onNodeWithText("Inspect input").performScrollTo().performClick()
+        app.onNodeWithText("Market data is offline").assertExists()
+        app.onNodeWithText("Set up data source").assertExists()
     }
 
     @Test

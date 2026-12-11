@@ -2,9 +2,15 @@
 
 An independent native Kotlin/Jetpack Compose entry for Long Tail's **Seeker Mobile Apps** track. [Official template provenance](docs/official-template.md).
 
+## Fieldkit redesign
+
+The native app uses graphite and lime, a camera-first capture surface, an explicit clipboard action, and dedicated read-only preview, market data, and wallet sections. Status cards show actual QR decoding, proxy lookup, or SDK work. The app provides paste/manual and offline-example recovery without requiring a wallet. No quotes, transfers, or approvals are implied by the preview.
+
+Feedback uses a 180 ms fade and at most 4 dp of movement over 240 ms. Android's disabled-animations setting removes the entrance movement and spinner; status and recovery text are always present. The theming and behavior are implemented in Compose; no external design service or credentials are needed.
+
 ## The flow
 
-1. Take a QR photo or paste a mint/transfer request. The phone decodes the photo locally and deletes its temporary copy. Scan results never open a URL or wallet.
+1. Take a QR photo, paste a mint/transfer request from the clipboard, or type one in. Pasting only stages it for review. The phone decodes the photo locally and deletes its temporary copy. Scan results never open a URL or wallet.
 2. Inspect the amount, token mint and recipient from the request. Those are declarations, not merchant verification. The offline examples show labeled fixture values.
 3. Configure a team-controlled HTTPS data proxy to look up a mint using CoinGecko. Only the public mint is sent; not the photo, label, address, or API key.
 4. Select **Go to wallet test** at the top to reach wallet controls without scrolling through the inspection results. The **Wallet connection test** uses the template's Seeker Connect MWA adapter to connect to **devnet** and request a signature on a human-readable no-payment challenge. Use an empty Fake Wallet/test wallet. The app does not construct, sign, or send transactions and does not request an airdrop.

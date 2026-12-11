@@ -24,14 +24,18 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class WalletWork { Restore, Connect, Sign, Forget }
+
 data class WalletUiState(
     val address: String? = null,
-    val isLoading: Boolean = false,
+    val work: WalletWork? = null,
     val availability: WalletAvailability? = null,
     val confirmedThisSession: Boolean = false,
     val message: String? = null,
     val challenge: String? = null,
-)
+) {
+    val isLoading: Boolean get() = work != null
+}
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -56,7 +60,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         seekerConnect.authorization
             .onEach { authorization -> _uiState.update { it.copy(address = authorization?.accounts?.firstOrNull()?.address) } }
             .launchIn(viewModelScope)
-        viewModelScope.launch { perform { seekerConnect.restore(); null } }
+        viewModelScope.launch { perform(WalletWork.Restore) { seekerConnect.restore(); null } }
     }
 
     fun refreshWalletAvailability(): WalletAvailability? {
@@ -70,7 +74,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun connect(host: ComponentActivity) = host.lifecycleScope.launch {
-        perform {
+        perform(WalletWork.Connect) {
             if (refreshWalletAvailability() == WalletAvailability.NONE) {
                 NO_WALLET_COPY
             } else {
@@ -82,7 +86,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signMessage(host: ComponentActivity) = host.lifecycleScope.launch {
-        perform {
+        perform(WalletWork.Sign) {
             if (refreshWalletAvailability() == WalletAvailability.NONE) return@perform NO_WALLET_COPY
             val address = checkNotNull(_uiState.value.address)
             val message = "Seeker Scan & Pay devnet demo. This message does not approve a payment or grant application permissions. Challenge: ${UUID.randomUUID()}"
@@ -96,16 +100,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnect() = viewModelScope.launch {
-        perform {
+        perform(WalletWork.Forget) {
             seekerConnect.disconnect()
             _uiState.update { it.copy(confirmedThisSession = false) }
             null
         }
     }
 
-    private suspend fun perform(action: suspend () -> String?) {
+    private suspend fun perform(work: WalletWork, action: suspend () -> String?) {
         if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(isLoading = true, message = null, challenge = null) }
+        _uiState.update { it.copy(work = work, message = null, challenge = null) }
         try {
             val message = action()
             _uiState.update { it.copy(message = message) }
@@ -117,7 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } catch (_: Exception) {
             _uiState.update { it.copy(message = "The wallet action did not complete. Try again.") }
         } finally {
-            _uiState.update { it.copy(isLoading = false) }
+            _uiState.update { it.copy(work = null) }
         }
     }
 }
