@@ -68,10 +68,63 @@ test('HTTP entry: exact requests coalesce and refresh after TTL', async t => {
 
 test('HTTP entry: no key, invalid route and method are explicit', async t => {
   const base = await start(t, {});
-  assert.equal((await fetch(base + '/health')).status, 200);
+  const health = await (await fetch(base + '/health')).json();
+  assert.equal(health.status, 'ok');
+  assert.equal(health.network, 'devnet');
   assert.equal((await fetch(base + '/api/token/' + USDC)).status, 503);
   assert.equal((await fetch(base + '/api/token/not-a-mint')).status, 400);
   assert.equal((await fetch(base + '/health', { method: 'POST' })).status, 405);
+});
+
+test('pay intent: builds unsigned SOL transfer from a real blockhash factory', async t => {
+  const payer = '9t9X14iN9YaoiD4sYfPbRkyavjePDMK79bD1qZ6zo8ty';
+  const recipient = 'So11111111111111111111111111111111111111112';
+  const base = await start(t, {
+    payBuilder: async (body) => {
+      assert.equal(body.payer, payer);
+      assert.equal(body.recipient, recipient);
+      assert.equal(body.amount, '0.001');
+      return {
+        mode: 'live', network: 'devnet', kind: 'sol-transfer',
+        payer, recipient, amountSol: '0.001', lamports: 1_000_000,
+        recentBlockhash: '11111111111111111111111111111111',
+        lastValidBlockHeight: 1,
+        transaction: Buffer.from('deadbeef', 'hex').toString('base64'),
+        disclaimer: 'test',
+      };
+    },
+  });
+  const r = await fetch(base + '/api/pay/intent', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ payer, recipient, amount: '0.001' }),
+  });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.mode, 'live');
+  assert.equal(j.lamports, 1_000_000);
+  assert.ok(j.transaction);
+});
+
+test('pay intent: offline system recipient and SPL are rejected without claiming success', async t => {
+  const { buildPaymentIntent } = await import('../backend/pay.mjs');
+  await assert.rejects(
+    () => buildPaymentIntent({
+      payer: '9t9X14iN9YaoiD4sYfPbRkyavjePDMK79bD1qZ6zo8ty',
+      recipient: '11111111111111111111111111111111',
+      amount: '0.001',
+    }, { connectionFactory: () => ({ getLatestBlockhash: async () => ({ blockhash: 'x', lastValidBlockHeight: 1 }) }) }),
+    /offline demo recipient/i,
+  );
+  await assert.rejects(
+    () => buildPaymentIntent({
+      payer: '9t9X14iN9YaoiD4sYfPbRkyavjePDMK79bD1qZ6zo8ty',
+      recipient: '9t9X14iN9YaoiD4sYfPbRkyavjePDMK79bD1qZ6zo8ty',
+      amount: '1',
+      mint: USDC,
+    }),
+    /SPL settle/i,
+  );
 });
 
 test('HTTP entry: provider errors do not echo upstream private response text', async t => {

@@ -94,7 +94,15 @@ class MainActivity : ComponentActivity() {
                                     scope.launch { walletTarget.bringIntoView() }
                                 },
                             ) { Text("Go to wallet test") }
-                            ScanPanel()
+                            ScanPanel(
+                                walletAddress = walletState.address,
+                                walletBusy = walletState.isLoading,
+                                paySummary = walletState.paySummary,
+                                payResult = walletState.payResult,
+                                onPay = { origin, request ->
+                                    model.prepareAndSignPayment(this@MainActivity, origin, request)
+                                },
+                            )
                             WalletDemo(
                                 state = walletState,
                                 headingAndControl = Modifier.bringIntoViewRequester(walletTarget),
@@ -103,7 +111,7 @@ class MainActivity : ComponentActivity() {
                                 onDisconnect = { model.disconnect() },
                                 onRefresh = { model.refreshWalletAvailability() },
                             )
-                            Text("Inspection only  •  No transfers are created",
+                            Text("Devnet live path  •  Signatures only from the wallet",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -185,6 +193,7 @@ private fun WalletDemo(
                     WalletWork.Restore -> "Checking saved authorization" to "Reading wallet preferences on this phone."
                     WalletWork.Connect -> "Waiting for wallet" to "Follow the connection prompt in the wallet, or cancel there."
                     WalletWork.Sign -> "Waiting for test message" to "Review the text challenge in your wallet. No transfer is being prepared."
+                    WalletWork.Pay -> "Waiting for payment signature" to "Review the unsigned transfer in your wallet. Confirmation only if the wallet returns a signature."
                     WalletWork.Forget -> "Forgetting saved authorization" to "Clearing this app’s local wallet record."
                 }
                 FieldStatus(title, detail, FieldTone.Working)

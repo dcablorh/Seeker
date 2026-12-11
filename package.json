@@ -6,7 +6,13 @@
   "scripts": {
     "test": "node --test && bash scripts/test-android-core.sh",
     "serve": "node backend/server.mjs",
+    "prove:pay": "node scripts/prove-pay-intent.mjs",
     "build:android": "./gradlew :app:assembleDebug"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.4"
+  }
 }

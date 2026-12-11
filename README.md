@@ -13,7 +13,8 @@ Feedback uses a 180 ms fade and at most 4 dp of movement over 240 ms. Android's 
 1. Take a QR photo, paste a mint/transfer request from the clipboard, or type one in. Pasting only stages it for review. The phone decodes the photo locally and deletes its temporary copy. Scan results never open a URL or wallet.
 2. Inspect the amount, token mint and recipient from the request. Those are declarations, not merchant verification. The offline examples show labeled fixture values.
 3. Configure a team-controlled HTTPS data proxy to look up a mint using CoinGecko. Only the public mint is sent; not the photo, label, address, or API key.
-4. Select **Go to wallet test** at the top to reach wallet controls without scrolling through the inspection results. The **Wallet connection test** uses the template's Seeker Connect MWA adapter to connect to **devnet** and request a signature on a human-readable no-payment challenge. Use an empty Fake Wallet/test wallet. The app does not construct, sign, or send transactions and does not request an airdrop.
+4. Select **Go to wallet test** at the top to reach wallet controls without scrolling through the inspection results. The **Wallet connection test** uses the template's Seeker Connect MWA adapter to connect to **solana:devnet** and request a signature on a human-readable no-payment challenge. Use an empty Fake Wallet/test wallet for that challenge.
+5. For a **live payment intent**: use **Use live devnet SOL payment** (or scan/paste that Solana Pay URI), configure the HTTPS backend origin, connect a wallet, then **Prepare & sign live payment**. The backend fetches a real recent blockhash from `SOLANA_RPC_URL` (default public Devnet) and returns an **unsigned** SOL transfer. The wallet alone can sign/send; the app never invents a signature or confirmation. Offline USDC fixtures stay preview-only. SPL/USDC settle is not wired yet.
 
 ## Build
 
@@ -40,6 +41,18 @@ Default wallet identity points at reserved `https://seeker-scan-pay.example`; it
 
 Run the Node 20+ proxy using `npm run serve`. Set `COINGECKO_API_KEY` on the server only, from the Analyst account, and put the proxy behind HTTPS before entering its origin in the app. See `backend/.env.example`. The server requests [token data by address](https://docs.coingecko.com/reference/token-data-contract-address), confirms the exact mint, preserves decimal precision and credits CoinGecko in the live card. Missing values remain unavailable. No keys belong in the client or source archive.
 
+## Network
+
+**Target: Solana Devnet** (`solana:devnet`). Env on the backend: `SOLANA_NETWORK=devnet`, `SOLANA_RPC_URL=https://api.devnet.solana.com` (override with a dedicated RPC if needed). Devnet has no cash value.
+
+## Live pay proof (no fabricated signatures)
+
+```sh
+npm run prove:pay
+```
+
+Writes `docs/evidence/pay-intent-devnet.json` with a real recent blockhash + unsigned transfer bytes for the live demo Solana Pay URI. Device MWA connect/sign still needs Android SDK + Fake Wallet (or Seeker hardware); this environment may lack them — see the E2E note in the PR.
+
 ## Pending proof / release
 
-Wallet and camera device behavior, an actual Analyst-backed HTTPS look-up, submission video and public release metadata need end-to-end confirmation. No NFC, settlement, or submission action is included in this Android candidate. See [official track requirements](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/).
+Camera on a physical device, Analyst-backed HTTPS CoinGecko look-ups, Fake Wallet MWA sign-and-send on emulator/hardware, SPL/USDC settle, NFC, submission video, and public release metadata still need end-to-end confirmation. See [official track requirements](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/).

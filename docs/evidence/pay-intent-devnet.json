@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-11T09:12:51.688Z",
+  "network": "devnet",
+  "steps": [
+    "Parse live Solana Pay QR/URI (native SOL, 0.001)",
+    "POST /api/pay/intent against public Solana RPC for a recent blockhash",
+    "Receive unsigned serialized transfer (base64) — no wallet signature claimed"
+  ],
+  "liveUri": "solana:9t9X14iN9YaoiD4sYfPbRkyavjePDMK79bD1qZ6zo8ty?amount=0.001&label=Seeker%20devnet%20demo",
+  "payerUsedForIntentOnly": "AmAqZohspuq6mBCqVH1U9iAEW8tXMhw694y3L9x64Fc1",
+  "health": {
+    "status": "ok",
+    "network": "devnet",
+    "rpcConfigured": true
+  },
+  "liveIntentHttpStatus": 200,
+  "liveIntent": {
+    "mode": "live",
+    "network": "devnet",
+    "rpcUrl": "https://api.devnet.solana.com",
+    "kind": "sol-transfer",
+    "label": "Seeker devnet demo",
+    "payer": "AmAqZohspuq6mBCqVH1U9iAEW8tXMhw694y3L9x64Fc1",
+    "recipient": "9t9X14iN9YaoiD4sYfPbRkyavjePDMK79bD1qZ6zo8ty",
+    "amountSol": "0.001",
+    "lamports": 1000000,
+    "recentBlockhash": "2cbzyaH83oNCtvG5LHosP4xpsRo1JANPc2eqBLJ9ozbk",
+    "lastValidBlockHeight": 518880391,
+    "transaction": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEDkQncbcdGHC14PNquxG71swOtWV4wZdkJ8OpGsllanI6D979GlCHVCD9vfTtiPTqcyLyasqBBbHIY1ERMSDIPogAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF/qW4lAOODVEPs7RJMSFXiyzT8kD/Ae7BVbKvvVpjfMBAgIAAQwCAAAAQEIPAAAAAAA=",
+    "disclaimer": "Unsigned devnet transfer intent. Signing happens only in the wallet on device. No confirmation is claimed until the wallet returns a signature."
+  },
+  "rejectedOfflineRecipientStatus": 400,
+  "rejectedOfflineRecipient": {
+    "error": "The offline demo recipient cannot receive live transfers. Use the live demo payment request."
+  },
+  "rejectedSplStatus": 501,
+  "rejectedSpl": {
+    "error": "Live SPL settle is not enabled yet. Use a native SOL Solana Pay request (no spl-token)."
+  },
+  "honesty": "No wallet connect or on-chain confirmation was performed in this script. Device MWA connect/sign requires Android SDK + Fake Wallet/emulator or hardware."
+}

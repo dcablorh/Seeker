@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { buildPaymentIntent } from './pay.mjs';
 
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const SOURCE_DOC = 'https://docs.coingecko.com/reference/token-data-contract-address';
@@ -8,6 +9,7 @@ const TTL_MS = 30_000;
 const MAX_ACTIVE = 8;
 const MAX_PER_MINUTE = 45;
 const MAX_CACHE_SIZE = 128;
+const MAX_BODY = 8_192;
 
 export function isPubkey(value) {
   if (typeof value !== 'string' || value.length < 32 || value.length > 44) return false;
@@ -43,7 +45,30 @@ export function toScreenData(payload, mint, fetchedAt) {
   };
 }
 
-export function makeServer({ key, fetcher = fetch, clock = Date.now } = {}) {
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw fail(413, 'Request body is too large.');
+    chunks.push(chunk);
+  }
+  if (size === 0) throw fail(400, 'Expected a JSON body.');
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw fail(400, 'Body must be JSON.');
+  }
+}
+
+export function makeServer({
+  key,
+  fetcher = fetch,
+  clock = Date.now,
+  payBuilder = buildPaymentIntent,
+  rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com',
+  network = process.env.SOLANA_NETWORK || 'devnet',
+} = {}) {
   const cache = new Map();
   const inflight = new Map();
   let attempts = [];
@@ -87,11 +112,26 @@ export function makeServer({ key, fetcher = fetch, clock = Date.now } = {}) {
       res.writeHead(status, {
         'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
+        'access-control-allow-origin': process.env.CORS_ORIGIN || '*',
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'content-type, accept',
       });
       res.end(JSON.stringify(value));
     };
-    if (req.method !== 'GET') return respond(405, { error: 'Only GET is supported.' });
-    if (req.url === '/health') return respond(200, { status: 'ok' });
+    if (req.method === 'OPTIONS') return respond(204, { ok: true });
+    if (req.url === '/health' && req.method === 'GET') {
+      return respond(200, { status: 'ok', network, rpcConfigured: Boolean(rpcUrl) });
+    }
+    if (req.url === '/api/pay/intent' && req.method === 'POST') {
+      try {
+        const body = await readJson(req);
+        respond(200, await payBuilder(body, { rpcUrl, network }));
+      } catch (err) {
+        respond(err.status || 502, { error: err.status ? err.message : 'Payment intent could not be built.' });
+      }
+      return;
+    }
+    if (req.method !== 'GET') return respond(405, { error: 'Unsupported method for this route.' });
     const match = /^\/api\/token\/([A-Za-z0-9]{32,44})$/.exec(req.url || '');
     if (!match || !isPubkey(match[1])) return respond(400, { error: 'Expected a Solana mint at /api/token/:mint.' });
     if (!key) return respond(503, { error: 'Server-side CoinGecko access is not configured.' });

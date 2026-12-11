@@ -19,6 +19,7 @@ local.properties
 .env
 .env.*
 !.env.example
+node_modules/
 *.apk
 *.idsig
 **/build/

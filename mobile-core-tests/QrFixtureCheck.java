@@ -29,10 +29,14 @@ final class QrFixtureCheck {
         if (out != null && !out.isDirectory()) throw new IllegalArgumentException("Expected an existing output directory.");
         fixture(ScanInput.USDC, "example-token-qr", out);
         fixture(ScanInput.DEMO_PAYMENT, "example-payment-qr", out);
+        fixture(ScanInput.LIVE_DEMO_PAYMENT, "live-devnet-payment-qr", out);
         int[] blank = new int[400];
         Arrays.fill(blank, 0xffffffff);
         try { QrText.decode(20, 20, blank); }
-        catch (NotFoundException expected) { System.out.println("QR decoder checks passed (token, payment request, blank image)"); return; }
+        catch (NotFoundException expected) {
+            System.out.println("QR decoder checks passed (token, offline payment, live devnet payment, blank image)");
+            return;
+        }
         throw new AssertionError("Decoded a blank image as a QR.");
     }
 }

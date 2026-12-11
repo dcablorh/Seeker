@@ -19,6 +19,17 @@ class ExampleUnitTest {
         assertEquals(ScanInput.EXAMPLE_RECIPIENT, sample.recipient)
     }
 
+    @Test
+    fun parsesLiveDevnetSolPaymentWithoutMarkingOffline() {
+        val live = ScanInput.parse(ScanInput.LIVE_DEMO_PAYMENT)
+        assertTrue(live.payment())
+        assertFalse(live.example)
+        assertEquals(null, live.mint)
+        assertEquals("0.001", live.amount.toPlainString())
+        assertEquals(ScanInput.LIVE_DEMO_MERCHANT, live.recipient)
+        assertEquals("Seeker devnet demo", live.label)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsRemoteTransactionRequests() {
         ScanInput.parse("solana:https%3A%2F%2Fexample.invalid%2Ftransaction")
