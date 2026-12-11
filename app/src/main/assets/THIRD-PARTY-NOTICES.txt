@@ -1,0 +1,4 @@
+ZXing Core 3.5.4, part of the ZXing barcode processing project.
+Copyright ZXing authors and contributors, under the Apache License, Version 2.0.
+Source: https://github.com/zxing/zxing/tree/zxing-3.5.4/core
+License: LICENSE-ZXING.txt (packaged alongside this notice).
