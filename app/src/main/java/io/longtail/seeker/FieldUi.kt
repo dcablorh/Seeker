@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +16,22 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -35,10 +42,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.kotlin_compose_minimal.R
+import com.kotlin_compose_minimal.ui.theme.Espresso
+import com.kotlin_compose_minimal.ui.theme.CopperOnEspresso
 
 internal val ActionHeight = 52.dp
-internal val FieldCorner = RoundedCornerShape(22.dp)
-internal val ControlCorner = RoundedCornerShape(14.dp)
+internal val FieldCorner = RoundedCornerShape(16.dp)
+internal val ControlCorner = CircleShape
+internal val InputCorner = RoundedCornerShape(12.dp)
 
 internal enum class FieldTone { Info, Working, Warning, Error, Ready }
 
@@ -51,7 +62,7 @@ internal fun FieldStamp(text: String, tone: FieldTone = FieldTone.Info) {
         FieldTone.Error -> colors.onErrorContainer to colors.errorContainer
         FieldTone.Info -> colors.onSurfaceVariant to colors.surfaceVariant
     }
-    Surface(shape = RoundedCornerShape(7.dp), color = background, contentColor = foreground) {
+    Surface(shape = CircleShape, color = background, contentColor = foreground) {
         Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
     }
 }
@@ -97,7 +108,7 @@ internal fun FieldStatus(
     }
     Surface(
         modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        shape = ControlCorner, color = surface, contentColor = front,
+        shape = InputCorner, color = surface, contentColor = front,
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -124,11 +135,36 @@ internal fun FieldReveal(visible: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
+internal fun SlipMasthead(onWallet: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Image(painterResource(R.drawable.ic_copper_mark), contentDescription = null, modifier = Modifier.size(40.dp))
+        Text("Copper Slip", color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = onWallet, shape = ControlCorner, modifier = Modifier.heightIn(min = ActionHeight)) {
+            Text("Wallet test")
+        }
+    }
+}
+
+@Composable
+internal fun SlipHero() {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        FieldStamp("SOLANA / DEVNET", FieldTone.Ready)
+        Text("Check the code before you pay.", modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.displayMedium, color = colors.onBackground)
+        Text("Preview a Solana request, inspect token context, then hand off to your own wallet.",
+            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        Image(painterResource(R.drawable.copper_slip_counter), contentDescription = null,
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(2.55f).clip(FieldCorner))
+    }
+}
+
+@Composable
 internal fun FieldReticle(modifier: Modifier = Modifier) {
-    val primary = MaterialTheme.colorScheme.primary
-    val rule = MaterialTheme.colorScheme.outlineVariant
-    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
-    Surface(modifier, shape = ControlCorner, color = surface, border = BorderStroke(1.dp, rule)) {
+    val primary = CopperOnEspresso
+    Surface(modifier, shape = InputCorner, color = Espresso, border = BorderStroke(1.dp, Color(0xFF5C3B2B))) {
         Box(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(94.dp, 52.dp)) {
                 val edge = 10.dp.toPx()
@@ -148,7 +184,7 @@ internal fun FieldReticle(modifier: Modifier = Modifier) {
                 grid.forEachIndexed { y, row -> row.forEachIndexed { x, pixel ->
                     if (pixel == '1') drawRect(primary.copy(alpha = .63f), Offset(left + x * unit, top + y * unit), Size(unit * .72f, unit * .72f))
                 } }
-                drawLine(Color.White.copy(alpha = .3f), Offset(edge + stroke, size.height / 2),
+                drawLine(primary.copy(alpha = .42f), Offset(edge + stroke, size.height / 2),
                     Offset(size.width - edge - stroke, size.height / 2), 1.dp.toPx())
             }
         }
