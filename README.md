@@ -108,7 +108,7 @@ Intent/QR path is already proven in-repo (`npm run prove:pay`). **Connect + sign
 
 - Debug: `app/build/outputs/apk/debug/app-debug.apk`
 - Key-in-APK check: `./scripts/check-apk.sh` (also `./scripts/assert-no-key-in-apk.sh`)
-- **Public install link (placeholder):** `https://github.com/dcablorh/Seeker/releases` — attach a signed APK when cut; replace this line with the concrete Release asset URL.
+- **Install (debug APK, Devnet demo build):** [seeker-scan-pay-v0.2.0-debug.apk](https://github.com/dcablorh/Seeker/releases/download/v0.2.0-hackathon/seeker-scan-pay-v0.2.0-debug.apk) — release page: https://github.com/dcablorh/Seeker/releases/tag/v0.2.0-hackathon (debug-signed; for Fake Wallet / Seeker Devnet demos).
 
 Details: [docs/apk-release.md](docs/apk-release.md).
 

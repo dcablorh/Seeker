@@ -29,9 +29,10 @@ Output: `app/build/outputs/apk/debug/app-debug.apk` (debug-signed; fine for Fake
 
 Host Digital Asset Links for that origin per [Solana Mobile docs](https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter).
 
-## GitHub Release (placeholder)
+## GitHub Release
 
-**Install / Releases page:** https://github.com/dcablorh/Seeker/releases  
+**Install / Releases page:** https://github.com/dcablorh/Seeker/releases/tag/v0.2.0-hackathon  
+**Direct APK (debug, Devnet demo):** https://github.com/dcablorh/Seeker/releases/download/v0.2.0-hackathon/seeker-scan-pay-v0.2.0-debug.apk  
 
 When an APK is ready:
 
