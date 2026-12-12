@@ -119,7 +119,7 @@ export function makeServer({
       res.end(JSON.stringify(value));
     };
     if (req.method === 'OPTIONS') return respond(204, { ok: true });
-    if (req.url === '/health' && req.method === 'GET') {
+    if ((req.url === '/health' || req.url === '/') && req.method === 'GET') {
       return respond(200, { status: 'ok', network, rpcConfigured: Boolean(rpcUrl) });
     }
     if (req.url === '/api/pay/intent' && req.method === 'POST') {
