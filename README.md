@@ -30,7 +30,7 @@ SOLANA_RPC_URL=https://api.devnet.solana.com
 npm run serve               # then expose with a team HTTPS tunnel
 ```
 
-In the app: **Configure market proxy** → paste the HTTPS origin (no path).
+In the app: **Configure market proxy** → paste the HTTPS origin (no path). Hosted Devnet proxy: `https://seeker-proxy.vercel.app` (serves `POST /api/pay/intent` and `GET /api/token/:mint`; the CoinGecko key stays server-side in Vercel env vars).
 
 **Fake Wallet (emulator):**
 
