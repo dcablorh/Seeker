@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { isPubkey, makeServer, toScreenData } from '../backend/server.mjs';
+import { decimal, isPubkey, makeServer, toScreenData, tokenUrl } from '../backend/server.mjs';
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const WSOL = 'So11111111111111111111111111111111111111112';
@@ -45,9 +45,10 @@ test('HTTP entry: exact requests coalesce and refresh after TTL', async t => {
   let n = 0;
   let millis = Date.parse('2026-12-10T12:00:00Z');
   const base = await start(t, { key: 'test-only', clock: () => millis, fetcher: async (url, init) => {
-    assert.equal(url, 'https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/' + USDC);
+    assert.ok(url.startsWith('https://pro-api.coingecko.com/api/v3/onchain/'));
     assert.equal(init.headers['x-cg-pro-api-key'], 'test-only');
     assert.equal(init.redirect, 'error');
+    if (url !== tokenUrl(USDC)) return new Response('{}', { status: 404 });
     n++;
     await new Promise(resolve => setTimeout(resolve, 30));
     return Response.json(sample());
@@ -132,4 +133,61 @@ test('HTTP entry: provider errors do not echo upstream private response text', a
   const r = await fetch(base + '/api/token/' + USDC);
   assert.equal(r.status, 429);
   assert.match(await r.text(), /CoinGecko is busy/);
+});
+
+const BONK = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+const longReserve = '1296277.' + '5729884138'.repeat(15);
+const bonkToken = {
+  data: { type: 'token', attributes: { address: BONK, name: 'Bonk', symbol: 'Bonk', price_usd: '0.000001912499738',
+    total_reserve_in_usd: longReserve, volume_usd: { h24: '251653.492303144' }, market_cap_usd: '168288987.25916' },
+    relationships: { top_pools: { data: [{ id: 'solana_POOL1', type: 'pool' }] } } },
+  included: [{ id: 'solana_POOL1', type: 'pool', attributes: { address: 'POOL1', name: 'Bonk / SOL', reserve_in_usd: '183725.03',
+    volume_usd: { h24: '101325.4' } }, relationships: { dex: { data: { id: 'orca' } }, base_token: { data: { id: 'solana_' + BONK } } } }],
+};
+const bonkInfo = { data: { attributes: { address: BONK, mint_authority: 'no', freeze_authority: 'yes', is_honeypot: 'unknown',
+  gt_score: 54.51208, gt_verified: true, holders: { count: 1015301, distribution_percentage: { top_10: '40.3922' } } } } };
+const bonkSimple = { data: { attributes: { h24_price_change_percentage: { [BONK]: '3.0898342833' } } } };
+
+test('long CoinGecko reserve strings are kept (fraction truncated), not dropped as incomplete', () => {
+  assert.equal(decimal(longReserve), '1296277.572988413857298841');
+  assert.equal(decimal('1'.repeat(61) + '.' + '1'.repeat(80)), null);
+  const a = toScreenData(bonkToken, BONK, 'now', { info: bonkInfo, simple: bonkSimple });
+  assert.equal(a.reserveUsd, '1296277.572988413857298841');
+  assert.equal(a.volume24hUsd, '251653.492303144');
+  assert.equal(a.priceChange24hPct, '3.0898');
+  assert.equal(a.topPool.dex, 'orca');
+  assert.equal(a.topPool.tokenIsBase, true);
+  assert.equal(a.safety.freezeAuthority, 'yes');
+  assert.equal(a.safety.gtScore, 54.5);
+  assert.equal(a.decision, 'Authority still active: review before paying');
+  assert.ok(a.flags.some(f => /Freeze authority/.test(f)));
+  assert.equal(a.completeness, 'complete');
+  assert.equal(a.attribution, 'Data by CoinGecko API');
+});
+
+test('missing enrichments are reported unavailable, never invented', () => {
+  const a = toScreenData(bonkToken, BONK, 'now', {});
+  assert.equal(a.safety, null);
+  assert.equal(a.priceChange24hPct, null);
+  assert.equal(a.completeness, 'partial');
+  assert.deepEqual(a.unavailable.sort(), ['priceChange24hPct', 'safety']);
+  assert.ok(a.flags.some(f => /security data is unavailable/.test(f)));
+});
+
+test('HTTP entry: enrichment endpoints feed one response; failures degrade to unavailable', async t => {
+  const seen = [];
+  const base = await start(t, { key: 'test-only', fetcher: async (url) => {
+    seen.push(url);
+    if (url === tokenUrl(BONK)) return Response.json(bonkToken);
+    if (url.endsWith('/info')) return Response.json(bonkInfo);
+    throw new Error('network down');
+  }});
+  const r = await fetch(base + '/api/token/' + BONK);
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(seen.length, 3);
+  assert.equal(j.safety.mintAuthority, 'no');
+  assert.equal(j.priceChange24hPct, null);
+  assert.deepEqual(j.unavailable, ['priceChange24hPct']);
+  assert.ok(!JSON.stringify(j).includes('test-only'));
 });

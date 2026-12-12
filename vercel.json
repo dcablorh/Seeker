@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "mkdir -p vercel-static && echo ok > vercel-static/health.txt",
+  "buildCommand": "mkdir -p vercel-static && cp web/icon.png vercel-static/icon.png && echo ok > vercel-static/health.txt",
   "outputDirectory": "vercel-static",
   "installCommand": "npm install --omit=dev --ignore-scripts",
   "functions": {
@@ -11,6 +11,9 @@
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index" }
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
   ]
 }

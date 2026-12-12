@@ -30,7 +30,7 @@ SOLANA_RPC_URL=https://api.devnet.solana.com
 npm run serve               # then expose with a team HTTPS tunnel
 ```
 
-In the app: **Configure market proxy** → paste the HTTPS origin (no path). Hosted Devnet proxy: `https://seeker-proxy.vercel.app` (serves `POST /api/pay/intent` and `GET /api/token/:mint`; the CoinGecko key stays server-side in Vercel env vars).
+The app ships with the hosted Devnet proxy **prefilled**: `https://seeker-proxy.vercel.app` (serves `POST /api/pay/intent` and `GET /api/token/:mint`; the CoinGecko key stays server-side in Vercel env vars). Live lookups work on first launch. To use your own backend, open **Configure market proxy** and paste a different HTTPS origin (no path), or clear the field to stay offline.
 
 **Fake Wallet (emulator):**
 
@@ -39,7 +39,7 @@ npx solana-mobile@0.6.0 device install fakewallet
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-See [docs/apk-release.md](docs/apk-release.md) for release builds and the GitHub Releases link placeholder.
+See [docs/apk-release.md](docs/apk-release.md) for release builds and the GitHub Release download.
 
 ---
 
@@ -47,7 +47,12 @@ See [docs/apk-release.md](docs/apk-release.md) for release builds and the GitHub
 
 - Keys live **only** on the Node backend (`COINGECKO_API_KEY` in `backend/.env`). Never in the APK, client env, or git.
 - App sends **public mint addresses** to `GET /api/token/:mint` on your HTTPS proxy.
-- Backend calls CoinGecko Pro onchain [token data by address](https://docs.coingecko.com/reference/token-data-contract-address), verifies the mint matches, and returns price / reported reserves + a plain-language signal.
+- Backend calls three CoinGecko Pro onchain endpoints in parallel (30 s cache, server-side key):
+  - `/onchain/networks/solana/tokens/{mint}?include=top_pools`: [token data](https://docs.coingecko.com/reference/token-data-contract-address) (price, total reserves, 24h volume, market cap) plus the top 3 pools (name, DEX, reserves, 24h volume).
+  - `/onchain/networks/solana/tokens/{mint}/info`: security and holder signals (mint/freeze authority, honeypot flag, GT score, GT verified, holder count, top-10 holder share).
+  - `/onchain/simple/networks/solana/token_price/{mint}?include_24hr_price_change=true`: 24h price change.
+- The response verifies the mint matches and returns `priceUsd`, `reserveUsd`, `volume24hUsd`, `priceChange24hPct`, `topPool`, `safety`, plain-language `flags`, a `decision`, `completeness` with an `unavailable` list, and `attribution: "Data by CoinGecko API"`. If an enrichment call fails, that field is `null` and listed in `unavailable`. Nothing is filled in.
+- Live check (Dec 12, 2026): `GET https://seeker-proxy.vercel.app/api/token/So11111111111111111111111111111111111111112` and `.../DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` (BONK) both return `"completeness": "complete"`.
 - UI credits **Data by CoinGecko API** on live market cards and in the persistent footer. Offline fixtures are labeled and do **not** claim a live CG response.
 - If the Analyst key is not configured, market lookup returns a clear offline/error state; QR parse and Devnet pay **intent** still work.
 
@@ -60,7 +65,7 @@ See [docs/apk-release.md](docs/apk-release.md) for release builds and the GitHub
 - **Scan / QR** — local decode of mint or Solana Pay URI (`docs/evidence/live-devnet-payment-qr.png`).
 - **Live pay intent** — backend `POST /api/pay/intent` fetches a **real** Devnet recent blockhash and returns an **unsigned** SOL transfer. The app calls `signAndSendTransactions`; only a wallet-returned signature is shown as confirmation. No fabricated sigs or balances.
 - SPL / Jupiter → USDC settle is **not** wired yet (honest 501 / in-app warning).
-- Identity URI defaults to `https://seeker-scan-pay.example` (unverified). Production builds: `-PseekerIdentityOrigin=https://your-domain` + Digital Asset Links.
+- Wallet identity: **Seeker Scan & Pay**, URI `https://seeker-proxy.vercel.app`, icon `/icon.png` (served by the proxy). Override with `-PseekerIdentityOrigin=https://your-domain` and host Digital Asset Links there for verified production builds.
 
 Reproducible intent proof (no device required):
 
@@ -108,7 +113,9 @@ Intent/QR path is already proven in-repo (`npm run prove:pay`). **Connect + sign
 
 - Debug: `app/build/outputs/apk/debug/app-debug.apk`
 - Key-in-APK check: `./scripts/check-apk.sh` (also `./scripts/assert-no-key-in-apk.sh`)
-- **Install (debug APK, Devnet demo build):** [seeker-scan-pay-v0.2.0-debug.apk](https://github.com/dcablorh/Seeker/releases/download/v0.2.0-hackathon/seeker-scan-pay-v0.2.0-debug.apk) — release page: https://github.com/dcablorh/Seeker/releases/tag/v0.2.0-hackathon (debug-signed; for Fake Wallet / Seeker Devnet demos).
+- **Install (debug APK v0.3.0, Devnet demo build):** [seeker-scan-pay-v0.3.0-debug.apk](https://github.com/dcablorh/Seeker/releases/download/v0.3.0-hackathon/seeker-scan-pay-v0.3.0-debug.apk). Release page: https://github.com/dcablorh/Seeker/releases/tag/v0.3.0-hackathon (debug-signed; for Fake Wallet / Seeker Devnet demos; hosted proxy prefilled).
+- SHA-256: `f31b65e58736589755acc41adfa4d9135e34dd88e7776aa54f5d8ed6f865433c`
+- Previous build: [v0.2.0-hackathon](https://github.com/dcablorh/Seeker/releases/tag/v0.2.0-hackathon) (required manual proxy setup).
 
 Details: [docs/apk-release.md](docs/apk-release.md).
 

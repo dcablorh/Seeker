@@ -41,6 +41,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Public hosted proxy (no secrets): judges get live CoinGecko lookups on first launch. Editable in "Configure market proxy". */
+const val DEFAULT_PROXY_ORIGIN = "https://seeker-proxy.vercel.app"
+
 private data class Market(
     val name: String,
     val symbol: String,
@@ -49,7 +52,38 @@ private data class Market(
     val signal: String,
     val lookupAt: String?,
     val demo: Boolean,
+    val volume24h: String? = null,
+    val change24h: String? = null,
+    val topPool: String? = null,
+    val safety: String? = null,
+    val flags: List<String> = emptyList(),
 )
+
+private fun optDecimal(o: org.json.JSONObject?, key: String): String? =
+    if (o == null || o.isNull(key)) null else o.optString(key).takeIf { it.isNotEmpty() }
+
+private fun summarizePool(p: org.json.JSONObject?): String? {
+    if (p == null) return null
+    val name = safeText(p.optString("name"), "Pool")
+    val dex = if (p.isNull("dex")) null else safeText(p.optString("dex"), "")
+    val reserve = formatUsd(optDecimal(p, "reserveUsd"))
+    return name + (if (dex.isNullOrEmpty()) "" else " on $dex") + " · reserves $reserve"
+}
+
+private fun summarizeSafety(s: org.json.JSONObject?): String? {
+    if (s == null) return null
+    fun f(key: String) = if (s.isNull(key)) "unavailable" else safeText(s.optString(key), "unavailable")
+    val score = if (s.isNull("gtScore")) "unavailable" else s.optDouble("gtScore").toString()
+    val top10 = if (s.isNull("top10HolderPct")) "unavailable" else safeText(s.optString("top10HolderPct"), "unavailable") + "%"
+    return "Mint authority: " + f("mintAuthority") + " · Freeze authority: " + f("freezeAuthority") + " · Honeypot: " + f("honeypot") + "\n" +
+        "GT score: $score · Top 10 holders: $top10"
+}
+
+private fun formatPct(s: String?): String {
+    if (s == null || s.length > 40 || !Regex("""-?[0-9]+(\.[0-9]+)?""").matches(s)) return "Unavailable"
+    val n = BigDecimal(s).setScale(2, RoundingMode.HALF_UP)
+    return (if (n.signum() > 0) "+" else "") + n.toPlainString() + "%"
+}
 
 private enum class Recovery { None, Market, Proxy }
 private data class Feedback(
@@ -69,7 +103,7 @@ fun ScanPanel(
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     var code by rememberSaveable { mutableStateOf("") }
-    var origin by rememberSaveable { mutableStateOf<String?>(null) }
+    var origin by rememberSaveable { mutableStateOf<String?>(DEFAULT_PROXY_ORIGIN) }
     var request by remember { mutableStateOf<ScanInput?>(null) }
     var market by remember { mutableStateOf<Market?>(null) }
     var status by remember { mutableStateOf<Feedback?>(null) }
@@ -115,6 +149,11 @@ fun ScanPanel(
                             if (e.isNull("reserveUsd")) null else e.optString("reserveUsd"),
                             safeText(e.optString("decision"), "Market data incomplete"),
                             safeText(e.optString("fetchedAt"), "unavailable"), false,
+                            volume24h = optDecimal(e, "volume24hUsd"),
+                            change24h = optDecimal(e, "priceChange24hPct"),
+                            topPool = summarizePool(e.optJSONObject("topPool")),
+                            safety = summarizeSafety(e.optJSONObject("safety")),
+                            flags = e.optJSONArray("flags")?.let { a -> (0 until minOf(a.length(), 6)).map { safeText(a.optString(it), "") }.filter { it.isNotEmpty() } }.orEmpty(),
                         )
                         status = Feedback("Market data received", "CoinGecko context is available below. This is not a quote or token-safety guarantee.", FieldTone.Ready)
                     } catch (cancelled: CancellationException) {
@@ -307,6 +346,13 @@ fun ScanPanel(
             request?.mint?.let { Detail("Mint", it, isIdentifier = true) }
             Detail("Price in USD", formatUsd(data.price))
             Detail("Reported pool reserves", formatUsd(data.reserve))
+            if (!data.demo) {
+                Detail("24h volume", formatUsd(data.volume24h))
+                Detail("24h price change", formatPct(data.change24h))
+                Detail("Top pool", data.topPool ?: "Unavailable")
+                Detail("CoinGecko security signals", data.safety ?: "Unavailable")
+                data.flags.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            }
             Detail("Market signal", data.signal)
             Text("Reserves are not a quote. This does not detect scams or verify a recipient.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -324,7 +370,8 @@ fun ScanPanel(
         FieldStamp("02 / DATA SOURCE")
         FieldHeading("Market data")
         Text(if (origin == null) "Offline examples are available. Live lookup needs your team’s HTTPS data proxy."
-            else "A data proxy is configured for this session. Only public mints are sent for lookup.",
+            else if (origin == DEFAULT_PROXY_ORIGIN) "Using the hosted Seeker proxy (seeker-proxy.vercel.app). Only public mints are sent for lookup; the CoinGecko key stays on the server."
+            else "A custom data proxy is configured for this session. Only public mints are sent for lookup.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = { showProxy = true }, shape = ControlCorner, modifier = Modifier.heightIn(min = ActionHeight)) {
@@ -340,7 +387,7 @@ fun ScanPanel(
             title = { Text("CoinGecko data proxy", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Use a team-controlled HTTPS origin. The public mint is the only scan data sent.")
+                    Text("Use a team-controlled HTTPS origin. The public mint is the only scan data sent. Default: $DEFAULT_PROXY_ORIGIN (clear the field to go offline).")
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(500); error = null },

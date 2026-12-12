@@ -47,11 +47,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val dialogs = SeekerConnectDialogState()
 
-    // Replace with your app's own domain and host a Digital Asset Links file there so
-    // wallets can verify your app identity: https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
+    // Identity URI is the hosted Seeker proxy origin (serves /icon.png). Override with -PseekerIdentityOrigin.
+    // See https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("Seeker Scan & Pay (devnet demo)", application.getString(R.string.wallet_identity_uri), "favicon.ico"),
+            identity = DappIdentity("Seeker Scan & Pay", application.getString(R.string.wallet_identity_uri), "icon.png"),
             chain = "solana:devnet",
         ),
         MwaSeekerLink(application),
