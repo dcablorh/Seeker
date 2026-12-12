@@ -271,7 +271,7 @@ fun ScanPanel(
                     "Proxy required for live pay",
                     "Configure the HTTPS backend origin, connect a wallet, then prepare the unsigned transfer.",
                     FieldTone.Warning,
-                    action = { { TextButton(onClick = { showProxy = true }) { Text("Set up data source") } } },
+                    action = { TextButton(onClick = { showProxy = true }) { Text("Set up data source") } },
                 )
                 walletAddress == null -> FieldStatus(
                     "Wallet required",

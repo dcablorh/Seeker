@@ -14,16 +14,16 @@ import org.json.JSONObject;
  * Talks to the team HTTPS backend for unsigned Solana Pay transfer intents.
  * Never holds secrets; never claims a payment confirmed without wallet bytes.
  */
-final class PayClient {
-    static final class Intent {
-        final String network;
-        final String payer;
-        final String recipient;
-        final String amountSol;
-        final long lamports;
-        final String recentBlockhash;
-        final String disclaimer;
-        final byte[] transaction;
+public final class PayClient {
+    public static final class Intent {
+        public final String network;
+        public final String payer;
+        public final String recipient;
+        public final String amountSol;
+        public final long lamports;
+        public final String recentBlockhash;
+        public final String disclaimer;
+        public final byte[] transaction;
 
         Intent(String network, String payer, String recipient, String amountSol, long lamports,
                String recentBlockhash, String disclaimer, byte[] transaction) {
@@ -38,7 +38,7 @@ final class PayClient {
         }
     }
 
-    static Intent prepare(String origin, String payer, ScanInput request) throws Exception {
+    public static Intent prepare(String origin, String payer, ScanInput request) throws Exception {
         if (request == null || !request.payment()) throw new IllegalArgumentException("Expected a payment request.");
         if (request.example) throw new IllegalStateException("Offline examples cannot build a live payment intent.");
         if (request.mint != null) {
