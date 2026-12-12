@@ -27,6 +27,8 @@ class ExampleInstrumentedTest {
 
     @Test
     fun offlinePaymentExampleIsReadOnlyAndVisiblyLabeled() {
+        app.onNodeWithText("Use offline payment example").assertDoesNotExist()
+        app.onNodeWithText("More tools").performScrollTo().performClick()
         app.onNodeWithText("Use offline payment example").performScrollTo().performClick()
         app.onNodeWithText("DEMO REQUEST").assertExists()
         app.onNodeWithText("12.50 USDC").assertExists()
@@ -49,6 +51,7 @@ class ExampleInstrumentedTest {
 
     @Test
     fun clipboardStagesTextWithoutAutomaticallyInspectingOrOpeningWallet() {
+        app.onNodeWithText("More tools").performScrollTo().performClick()
         app.onNodeWithText("Configure market proxy").performScrollTo().performClick()
         app.onNodeWithText("HTTPS origin").performTextClearance()
         app.onNodeWithText("Save", substring = false).performClick()
@@ -68,6 +71,7 @@ class ExampleInstrumentedTest {
 
     @Test
     fun devnetRequestRemainsUnverifiedWithoutWallet() {
+        app.onNodeWithText("More tools").performScrollTo().performClick()
         app.onNodeWithText("Load Devnet SOL request").performScrollTo().performClick()
         app.onNodeWithText("UNVERIFIED REQUEST").assertExists()
         app.onNodeWithText("Transfer preview").assertExists()
@@ -78,6 +82,7 @@ class ExampleInstrumentedTest {
 
     @Test
     fun proxyRejectsHttp() {
+        app.onNodeWithText("More tools").performScrollTo().performClick()
         app.onNodeWithText("Configure market proxy").performScrollTo().performClick()
         app.onNodeWithText("HTTPS origin").performTextClearance()
         app.onNodeWithText("HTTPS origin").performTextInput("http://example.test")

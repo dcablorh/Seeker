@@ -151,7 +151,7 @@ internal fun SlipMasthead(onWallet: () -> Unit) {
 internal fun SlipHero() {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        FieldStamp("SOLANA / DEVNET", FieldTone.Ready)
+        Text("SOLANA / DEVNET", style = MaterialTheme.typography.labelMedium, color = colors.secondary)
         Text("Check the code before you pay.", modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.displayMedium, color = colors.onBackground)
         Text("Preview a Solana request, inspect token context, then hand off to your own wallet.",

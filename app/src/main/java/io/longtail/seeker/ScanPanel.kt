@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontFamily
 import java.math.BigDecimal
@@ -124,6 +127,7 @@ fun ScanPanel(
     var photoReading by remember { mutableStateOf(false) }
     var cameraVersion by remember { mutableStateOf(0) }
     var showProxy by rememberSaveable { mutableStateOf(false) }
+    var showTools by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(request) { if (request != null) resultTarget.bringIntoView() }
 
     fun clearUi() {
@@ -213,7 +217,6 @@ fun ScanPanel(
     }
 
     FieldPanel {
-        FieldStamp("01 / INSPECT")
         FieldHeading("Read a QR or mint")
         Text("Take a QR photo, paste the code, or type a mint or payment request.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -340,7 +343,6 @@ fun ScanPanel(
     // A wallet response belongs to the exact displayed request, never a later scan.
     if (request != null && request === payRequest && (paySummary != null || payResult != null)) {
         FieldPanel {
-            FieldStamp("03 / WALLET RECORD")
             FieldHeading("Devnet receipt")
             paySummary?.let { Detail("Prepared transfer", it) }
             payResult?.let { result ->
@@ -355,7 +357,7 @@ fun ScanPanel(
     }
     market?.let { data ->
         FieldPanel {
-            FieldStamp(if (data.demo) "DEMO MARKET DATA" else "02 / SOLANA MARKET")
+            if (data.demo) FieldStamp("DEMO MARKET DATA")
             FieldHeading("${data.name} · ${data.symbol}")
             request?.mint?.let { Detail("Mint", it, isIdentifier = true) }
             Detail("Price in USD", formatUsd(data.price))
@@ -379,7 +381,6 @@ fun ScanPanel(
         }
         if (!data.demo) {
             FieldPanel {
-                FieldStamp("TOKEN SIGNALS")
                 FieldHeading("Safety notes")
                 Text("Reported signals are not a verdict. Verify the mint and recipient yourself.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -391,34 +392,44 @@ fun ScanPanel(
         }
     }
     FieldPanel {
-        FieldStamp("PRACTICE / OFFLINE")
-        FieldHeading("Try an example")
-        Text("These two previews use illustrative data and never contact a proxy or wallet.", style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { cameraVersion++; code = ScanInput.USDC; inspect(code, true) }) {
-            Text("Use offline token example")
-        }
-        TextButton(onClick = { cameraVersion++; code = ScanInput.DEMO_PAYMENT; inspect(code, true) }) {
-            Text("Use offline payment example")
-        }
-    }
-    FieldPanel {
-        FieldStamp("DEVNET / REQUEST")
-        Text("Load a Devnet SOL request for review. This button does not create or send a transaction.",
-            style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { cameraVersion++; code = ScanInput.LIVE_DEMO_PAYMENT; inspect(code, false) }) {
-            Text("Load Devnet SOL request")
-        }
-    }
-    FieldPanel {
-        FieldStamp("05 / DATA SOURCE")
-        FieldHeading("Market proxy")
-        Text(if (origin == null) "Offline examples are available. Live lookup needs your team’s HTTPS data proxy."
-            else if (origin == DEFAULT_PROXY_ORIGIN) "Using the hosted Seeker proxy (seeker-proxy.vercel.app). A CoinGecko market lookup sends only the public mint; the key stays on the server."
-            else "A custom data proxy is configured for this session. Only public mints are sent for lookup.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { showProxy = true }, shape = ControlCorner, modifier = Modifier.heightIn(min = ActionHeight)) {
-            Text("Configure market proxy")
+        OutlinedButton(
+            onClick = { showTools = !showTools },
+            modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight).semantics {
+                stateDescription = if (showTools) "Expanded" else "Collapsed"
+            },
+            shape = ControlCorner,
+        ) { Text(if (showTools) "Hide tools" else "More tools") }
+        FieldReveal(showTools) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FieldHeading("Offline examples")
+                Text("Illustrative data. These previews never contact a proxy or wallet.",
+                    style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = {
+                    showTools = false; cameraVersion++; code = ScanInput.USDC; inspect(code, true)
+                }) { Text("Use offline token example") }
+                TextButton(onClick = {
+                    showTools = false; cameraVersion++; code = ScanInput.DEMO_PAYMENT; inspect(code, true)
+                }) { Text("Use offline payment example") }
+                HorizontalDivider()
+                FieldHeading("Devnet request")
+                Text("Load a SOL request without creating or sending a transaction.",
+                    style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = {
+                    showTools = false; cameraVersion++; code = ScanInput.LIVE_DEMO_PAYMENT; inspect(code, false)
+                }) { Text("Load Devnet SOL request") }
+                HorizontalDivider()
+                FieldHeading("Market proxy")
+                Text(
+                    when (origin) {
+                        null -> "Offline. Configure an HTTPS data source for live CoinGecko lookups."
+                        DEFAULT_PROXY_ORIGIN -> "Using the hosted CoinGecko data proxy."
+                        else -> "Using a custom data proxy for this session."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { showProxy = true }) { Text("Configure market proxy") }
+            }
         }
     }
     if (showProxy) {

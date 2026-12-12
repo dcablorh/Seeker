@@ -136,7 +136,6 @@ private fun WalletDemo(
 ) {
     FieldPanel {
         Column(headingAndControl, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FieldStamp("04 / WALLET")
             FieldHeading("Wallet handoff")
             Text("Use an empty Devnet wallet. The test message does not authorize a transfer.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
