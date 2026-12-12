@@ -37,6 +37,8 @@ data class WalletUiState(
     val confirmedThisSession: Boolean = false,
     val message: String? = null,
     val challenge: String? = null,
+    val payRequest: ScanInput? = null,
+    val paySignatureReturned: Boolean = false,
     val paySummary: String? = null,
     val payResult: String? = null,
 ) {
@@ -108,7 +110,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun disconnect() = viewModelScope.launch {
         perform(WalletWork.Forget) {
             seekerConnect.disconnect()
-            _uiState.update { it.copy(confirmedThisSession = false, paySummary = null, payResult = null) }
+            _uiState.update { it.copy(confirmedThisSession = false, payRequest = null, paySignatureReturned = false, paySummary = null, payResult = null) }
             null
         }
     }
@@ -119,7 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun prepareAndSignPayment(host: ComponentActivity, origin: String, request: ScanInput) =
         host.lifecycleScope.launch {
-            perform(WalletWork.Pay, recordAsPay = true) {
+            perform(WalletWork.Pay, payRequest = request) {
                 if (refreshWalletAvailability() == WalletAvailability.NONE) return@perform NO_WALLET_COPY
                 val address = _uiState.value.address
                     ?: return@perform "Connect a wallet before preparing a live payment."
@@ -131,19 +133,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val signatures = seekerConnect.signAndSendTransactions(host, listOf(intent.transaction))
                 val signature = signatures.singleOrNull()
                     ?: return@perform "Wallet returned no payment signature. No confirmation is claimed."
+                _uiState.update { it.copy(paySignatureReturned = true) }
                 "Wallet returned a payment signature on ${intent.network}. " +
                     "Explorer: https://explorer.solana.com/tx/${Base58.encodeToString(signature)}?cluster=${intent.network}. " +
                     "Signature: ${Base58.encodeToString(signature)}"
             }
         }
 
-    private suspend fun perform(work: WalletWork, recordAsPay: Boolean = false, action: suspend () -> String?) {
+    private suspend fun perform(work: WalletWork, payRequest: ScanInput? = null, action: suspend () -> String?) {
+        val recordAsPay = payRequest != null
         if (_uiState.value.isLoading) return
         _uiState.update {
             it.copy(
                 work = work,
                 message = if (recordAsPay) it.message else null,
                 challenge = null,
+                payRequest = payRequest ?: it.payRequest,
+                paySignatureReturned = if (recordAsPay) false else it.paySignatureReturned,
                 paySummary = if (recordAsPay) null else it.paySummary,
                 payResult = if (recordAsPay) null else it.payResult,
             )

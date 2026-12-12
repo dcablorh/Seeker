@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -37,16 +39,19 @@ class ExampleInstrumentedTest {
         // The base emulator run has no wallet installed. Explicitly skip this fixture
         // on a run configured to exercise Fake Wallet.
         assumeTrue(InstrumentationRegistry.getArguments().getString("fakeWalletSmoke") != "true")
-        app.onNodeWithText("Go to wallet test").assertIsDisplayed().performClick()
-        app.onNodeWithText("Wallet connection test").assertIsDisplayed()
-        app.onNodeWithText("No compatible Solana wallet is installed.").assertIsDisplayed()
-        app.onNodeWithText("Check again").assertIsDisplayed().performClick()
+        app.onNodeWithText("Wallet test").assertIsDisplayed().performClick()
+        app.onNodeWithText("Wallet handoff").assertIsDisplayed()
+        app.onNodeWithText("No compatible Solana wallet is installed.").performScrollTo().assertIsDisplayed()
+        app.onNodeWithText("Check again").performScrollTo().assertIsDisplayed().performClick()
         app.onNodeWithTag("wallet-connect").assertDoesNotExist()
         app.onNodeWithText("Sign test message").assertDoesNotExist()
     }
 
     @Test
     fun clipboardStagesTextWithoutAutomaticallyInspectingOrOpeningWallet() {
+        app.onNodeWithText("Configure market proxy").performScrollTo().performClick()
+        app.onNodeWithText("HTTPS origin").performTextClearance()
+        app.onNodeWithText("Save", substring = false).performClick()
         app.activityRule.scenario.onActivity { activity ->
             activity.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
                 ClipData.newPlainText("Demo mint", ScanInput.USDC),
@@ -59,6 +64,27 @@ class ExampleInstrumentedTest {
         app.onNodeWithText("Inspect input").performScrollTo().performClick()
         app.onNodeWithText("Market data is offline").assertExists()
         app.onNodeWithText("Set up data source").assertExists()
+    }
+
+    @Test
+    fun devnetRequestRemainsUnverifiedWithoutWallet() {
+        app.onNodeWithText("Load Devnet SOL request").performScrollTo().performClick()
+        app.onNodeWithText("UNVERIFIED REQUEST").assertExists()
+        app.onNodeWithText("Transfer preview").assertExists()
+        app.onNodeWithText("Wallet required").assertExists()
+        app.onNodeWithText("Devnet receipt").assertDoesNotExist()
+        app.onNodeWithText("Review in Devnet wallet").assertDoesNotExist()
+    }
+
+    @Test
+    fun proxyRejectsHttp() {
+        app.onNodeWithText("Configure market proxy").performScrollTo().performClick()
+        app.onNodeWithText("HTTPS origin").performTextClearance()
+        app.onNodeWithText("HTTPS origin").performTextInput("http://example.test")
+        app.onNodeWithText("Save", substring = false).performClick()
+        app.onNodeWithText("Use an HTTPS origin with no path, query, or login.").assertExists()
+        app.onNodeWithText("Cancel", substring = false).performClick()
+        app.onNodeWithText("CoinGecko data proxy").assertDoesNotExist()
     }
 
     @Test
@@ -75,7 +101,7 @@ class ExampleInstrumentedTest {
             .map { it.activityInfo.packageName }.toSet()
         assertTrue("This smoke requires a disposable emulator with only official Fake Wallet installed",
             packages == setOf(fakePackage))
-        app.onNodeWithText("Go to wallet test").assertIsDisplayed().performClick()
+        app.onNodeWithText("Wallet test").assertIsDisplayed().performClick()
         app.onNodeWithText("Connect test wallet").assertIsDisplayed()
         app.onNodeWithTag("wallet-connect").performClick()
         val deadline = SystemClock.elapsedRealtime() + 25_000

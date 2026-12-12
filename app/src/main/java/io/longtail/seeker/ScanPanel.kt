@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -21,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +59,7 @@ private data class Market(
     val volume24h: String? = null,
     val change24h: String? = null,
     val topPool: String? = null,
-    val safety: String? = null,
+    val safety: List<Pair<String, String>> = emptyList(),
     val flags: List<String> = emptyList(),
 )
 
@@ -70,13 +74,18 @@ private fun summarizePool(p: org.json.JSONObject?): String? {
     return name + (if (dex.isNullOrEmpty()) "" else " on $dex") + " · reserves $reserve"
 }
 
-private fun summarizeSafety(s: org.json.JSONObject?): String? {
-    if (s == null) return null
-    fun f(key: String) = if (s.isNull(key)) "unavailable" else safeText(s.optString(key), "unavailable")
-    val score = if (s.isNull("gtScore")) "unavailable" else s.optDouble("gtScore").toString()
-    val top10 = if (s.isNull("top10HolderPct")) "unavailable" else safeText(s.optString("top10HolderPct"), "unavailable") + "%"
-    return "Mint authority: " + f("mintAuthority") + " · Freeze authority: " + f("freezeAuthority") + " · Honeypot: " + f("honeypot") + "\n" +
-        "GT score: $score · Top 10 holders: $top10"
+private fun summarizeSafety(s: org.json.JSONObject?): List<Pair<String, String>> {
+    if (s == null) return emptyList()
+    fun value(key: String) = if (s.isNull(key)) "Unavailable" else safeText(s.optString(key), "Unavailable")
+    val score = s.optDouble("gtScore").takeIf { it.isFinite() }?.toString() ?: "Unavailable"
+    val top10 = optDecimal(s, "top10HolderPct")?.let(::formatPct)?.removePrefix("+") ?: "Unavailable"
+    return listOf(
+        "Mint authority" to value("mintAuthority"),
+        "Freeze authority" to value("freezeAuthority"),
+        "Honeypot signal" to value("honeypot"),
+        "GT score" to score,
+        "Top 10 holders" to top10,
+    )
 }
 
 private fun formatPct(s: String?): String {
@@ -94,6 +103,8 @@ private data class Feedback(
 fun ScanPanel(
     walletAddress: String? = null,
     walletBusy: Boolean = false,
+    payRequest: ScanInput? = null,
+    paySignatureReturned: Boolean = false,
     paySummary: String? = null,
     payResult: String? = null,
     onPay: (proxyOrigin: String, request: ScanInput) -> Unit = { _, _ -> },
@@ -102,6 +113,7 @@ fun ScanPanel(
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
+    val resultTarget = remember { BringIntoViewRequester() }
     var code by rememberSaveable { mutableStateOf("") }
     var origin by rememberSaveable { mutableStateOf<String?>(DEFAULT_PROXY_ORIGIN) }
     var request by remember { mutableStateOf<ScanInput?>(null) }
@@ -112,6 +124,7 @@ fun ScanPanel(
     var photoReading by remember { mutableStateOf(false) }
     var cameraVersion by remember { mutableStateOf(0) }
     var showProxy by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(request) { if (request != null) resultTarget.bringIntoView() }
 
     fun clearUi() {
         lookup?.cancel()
@@ -200,9 +213,9 @@ fun ScanPanel(
     }
 
     FieldPanel {
-        FieldStamp("01 / CAPTURE")
-        FieldHeading("Inspect a code")
-        Text("Use a QR photo, clipboard, or a Solana mint or payment request you type in.",
+        FieldStamp("01 / INSPECT")
+        FieldHeading("Read a QR or mint")
+        Text("Take a QR photo, paste the code, or type a mint or payment request.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FieldReticle(Modifier.fillMaxWidth())
         Button(modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight), shape = ControlCorner,
@@ -248,7 +261,7 @@ fun ScanPanel(
                 onValueChange = { code = it.take(1501); cameraVersion++; clearUi() },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Mint or Solana Pay request") },
-                shape = ControlCorner,
+                shape = InputCorner,
                 minLines = 1,
                 maxLines = 3,
             )
@@ -258,26 +271,15 @@ fun ScanPanel(
             onClick = { cameraVersion++; inspect(code, false) },
         ) { Text("Inspect input") }
     }
-    FieldReveal(status != null) {
-        status?.let { feedback ->
-            FieldStatus(feedback.title, feedback.explanation, feedback.tone, action = when (feedback.recovery) {
-                Recovery.None -> null
-                Recovery.Market -> { { TextButton(onClick = { inspect(code, false) }) { Text("Retry market lookup") } } }
-                Recovery.Proxy -> { { TextButton(onClick = { showProxy = true }) { Text("Set up data source") } } }
-            })
-        }
-    }
-    FieldPanel {
-        FieldStamp("OFFLINE / SAMPLES")
-        Text("Get a feel for the flow without a proxy or wallet.", style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { cameraVersion++; code = ScanInput.USDC; inspect(code, true) }) {
-            Text("Use offline token example")
-        }
-        TextButton(onClick = { cameraVersion++; code = ScanInput.DEMO_PAYMENT; inspect(code, true) }) {
-            Text("Use offline payment example")
-        }
-        TextButton(onClick = { cameraVersion++; code = ScanInput.LIVE_DEMO_PAYMENT; inspect(code, false) }) {
-            Text("Use live devnet SOL payment")
+    Column(Modifier.bringIntoViewRequester(resultTarget)) {
+        FieldReveal(status != null) {
+            status?.let { feedback ->
+                FieldStatus(feedback.title, feedback.explanation, feedback.tone, action = when (feedback.recovery) {
+                    Recovery.None -> null
+                    Recovery.Market -> { { TextButton(onClick = { inspect(code, false) }) { Text("Retry market lookup") } } }
+                    Recovery.Proxy -> { { TextButton(onClick = { showProxy = true }) { Text("Set up data source") } } }
+                })
+            }
         }
     }
     request?.takeIf { it.payment() }?.let { input ->
@@ -285,6 +287,8 @@ fun ScanPanel(
             FieldStamp(if (input.example) "DEMO REQUEST" else "UNVERIFIED REQUEST",
                 if (input.example) FieldTone.Info else FieldTone.Warning)
             FieldHeading("Transfer preview")
+            Text("Check the amount and recipient before handing off to your wallet.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val token = when (input.mint) {
                 null -> " SOL"
                 ScanInput.USDC -> " USDC"
@@ -300,48 +304,58 @@ fun ScanPanel(
             Detail("Recipient encoded in request", input.recipient, isIdentifier = true)
             input.mint?.let { Detail("Requested token mint", it, isIdentifier = true) }
             when {
-                input.example -> FieldStatus("Preview only", "Offline fixture. No live payment intent is built.", FieldTone.Info)
+                input.example -> FieldStatus("Preview only", "A label doesn't verify the merchant. No transaction has been created or sent.", FieldTone.Info)
                 input.mint != null -> FieldStatus(
-                    "SPL settle not live yet",
-                    "Native SOL Solana Pay requests can prepare a real unsigned transfer on solana:devnet. SPL/USDC settle is not wired in this build.",
+                    "Token transfer unavailable",
+                    "Only native SOL can be prepared on Devnet. This build previews SPL and USDC requests, but cannot settle them.",
                     FieldTone.Warning,
                 )
                 origin == null -> FieldStatus(
-                    "Proxy required for live pay",
-                    "Configure the HTTPS backend origin, connect a wallet, then prepare the unsigned transfer.",
+                    "Data source required",
+                    "Set an HTTPS data source before asking the wallet to review a Devnet transfer.",
                     FieldTone.Warning,
                     action = { TextButton(onClick = { showProxy = true }) { Text("Set up data source") } },
                 )
                 walletAddress == null -> FieldStatus(
                     "Wallet required",
-                    "Connect a Solana wallet (Fake Wallet on emulator is fine), then prepare the unsigned transfer. No signature is invented.",
+                    "Connect a compatible Devnet wallet before preparing the transfer. Nothing has been signed.",
                     FieldTone.Warning,
                 )
                 else -> {
                     FieldStatus(
-                        "Ready for live intent",
-                        "Builds an unsigned SOL transfer via the backend using a real solana:devnet blockhash, then asks the wallet to sign and send.",
+                        "Ready for wallet review",
+                        "Copper Slip prepares an unsigned SOL transfer on Devnet. Only your wallet can approve, sign, and send it.",
                         FieldTone.Ready,
                     )
                     Button(
                         modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight),
                         shape = ControlCorner,
                         enabled = !walletBusy,
-                        onClick = { onPay(origin!!, input) },
-                    ) { Text(if (walletBusy) "Waiting on wallet…" else "Prepare & sign live payment") }
+                        onClick = { origin?.let { onPay(it, input) } },
+                    ) { Text(if (walletBusy) "Waiting on wallet…" else "Review in Devnet wallet") }
                 }
             }
-            paySummary?.let { FieldStatus("Payment intent", it, FieldTone.Info) }
+        }
+    }
+    // A wallet response belongs to the exact displayed request, never a later scan.
+    if (request != null && request === payRequest && (paySummary != null || payResult != null)) {
+        FieldPanel {
+            FieldStamp("03 / WALLET RECORD")
+            FieldHeading("Devnet receipt")
+            paySummary?.let { Detail("Prepared transfer", it) }
             payResult?.let { result ->
-                val ok = result.startsWith("Wallet returned a payment signature")
-                FieldStatus(if (ok) "Wallet signature returned" else "Payment update", result,
-                    if (ok) FieldTone.Ready else FieldTone.Warning)
+                FieldStatus(
+                    if (paySignatureReturned) "Wallet signature returned" else "Wallet response",
+                    if (paySignatureReturned) "Network settlement was not checked." else "No settlement is claimed.",
+                    if (paySignatureReturned) FieldTone.Info else FieldTone.Warning,
+                )
+                Detail("Wallet details", result, isIdentifier = paySignatureReturned)
             }
         }
     }
     market?.let { data ->
         FieldPanel {
-            FieldStamp(if (data.demo) "DEMO MARKET DATA" else "SOLANA MARKET DATA")
+            FieldStamp(if (data.demo) "DEMO MARKET DATA" else "02 / SOLANA MARKET")
             FieldHeading("${data.name} · ${data.symbol}")
             request?.mint?.let { Detail("Mint", it, isIdentifier = true) }
             Detail("Price in USD", formatUsd(data.price))
@@ -350,8 +364,6 @@ fun ScanPanel(
                 Detail("24h volume", formatUsd(data.volume24h))
                 Detail("24h price change", formatPct(data.change24h))
                 Detail("Top pool", data.topPool ?: "Unavailable")
-                Detail("CoinGecko security signals", data.safety ?: "Unavailable")
-                data.flags.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             }
             Detail("Market signal", data.signal)
             Text("Reserves are not a quote. This does not detect scams or verify a recipient.",
@@ -365,12 +377,43 @@ fun ScanPanel(
                 Text("Lookup time: ${data.lookupAt}", style = MaterialTheme.typography.bodySmall)
             }
         }
+        if (!data.demo) {
+            FieldPanel {
+                FieldStamp("TOKEN SIGNALS")
+                FieldHeading("Safety notes")
+                Text("Reported signals are not a verdict. Verify the mint and recipient yourself.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (data.safety.isEmpty()) FieldStatus("Security data unavailable",
+                    "The data source did not return security indicators.", FieldTone.Info)
+                data.safety.forEach { (label, value) -> Detail(label, value) }
+                data.flags.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            }
+        }
     }
     FieldPanel {
-        FieldStamp("02 / DATA SOURCE")
-        FieldHeading("Market data")
+        FieldStamp("PRACTICE / OFFLINE")
+        FieldHeading("Try an example")
+        Text("These two previews use illustrative data and never contact a proxy or wallet.", style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { cameraVersion++; code = ScanInput.USDC; inspect(code, true) }) {
+            Text("Use offline token example")
+        }
+        TextButton(onClick = { cameraVersion++; code = ScanInput.DEMO_PAYMENT; inspect(code, true) }) {
+            Text("Use offline payment example")
+        }
+    }
+    FieldPanel {
+        FieldStamp("DEVNET / REQUEST")
+        Text("Load a Devnet SOL request for review. This button does not create or send a transaction.",
+            style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { cameraVersion++; code = ScanInput.LIVE_DEMO_PAYMENT; inspect(code, false) }) {
+            Text("Load Devnet SOL request")
+        }
+    }
+    FieldPanel {
+        FieldStamp("05 / DATA SOURCE")
+        FieldHeading("Market proxy")
         Text(if (origin == null) "Offline examples are available. Live lookup needs your team’s HTTPS data proxy."
-            else if (origin == DEFAULT_PROXY_ORIGIN) "Using the hosted Seeker proxy (seeker-proxy.vercel.app). Only public mints are sent for lookup; the CoinGecko key stays on the server."
+            else if (origin == DEFAULT_PROXY_ORIGIN) "Using the hosted Seeker proxy (seeker-proxy.vercel.app). A CoinGecko market lookup sends only the public mint; the key stays on the server."
             else "A custom data proxy is configured for this session. Only public mints are sent for lookup.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -385,14 +428,16 @@ fun ScanPanel(
             onDismissRequest = { showProxy = false },
             shape = FieldCorner,
             title = { Text("CoinGecko data proxy", style = MaterialTheme.typography.titleLarge) },
+            containerColor = MaterialTheme.colorScheme.surface,
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Use a team-controlled HTTPS origin. The public mint is the only scan data sent. Default: $DEFAULT_PROXY_ORIGIN (clear the field to go offline).")
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Use a team-controlled HTTPS origin. Market lookup sends a public mint. For a Devnet transfer you explicitly review, the proxy also receives the transfer details to prepare it.")
+                    Text("Default: $DEFAULT_PROXY_ORIGIN. Clear the field to use offline mode.", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(500); error = null },
                         label = { Text("HTTPS origin") },
-                        shape = ControlCorner,
+                        shape = InputCorner,
                         singleLine = true,
                         isError = error != null,
                         supportingText = { error?.let { Text(it) } },
