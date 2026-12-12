@@ -11,8 +11,13 @@ public final class ScanInput {
     public static final String USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
     public static final String WRAPPED_SOL = "So11111111111111111111111111111111111111112";
     public static final String EXAMPLE_RECIPIENT = "11111111111111111111111111111111";
+    /** Devnet-only demo merchant pubkey (public). No corresponding secret is in this repo. */
+    public static final String LIVE_DEMO_MERCHANT = "9t9X14iN9YaoiD4sYfPbRkyavjePDMK79bD1qZ6zo8ty";
     public static final String DEMO_PAYMENT = "solana:" + EXAMPLE_RECIPIENT
             + "?amount=12.50&spl-token=" + USDC + "&label=Demo%20merchant";
+    /** Native SOL Solana Pay request for the live /api/pay/intent path on solana:devnet. */
+    public static final String LIVE_DEMO_PAYMENT = "solana:" + LIVE_DEMO_MERCHANT
+            + "?amount=0.001&label=Seeker%20devnet%20demo";
 
     public final String mint;
     public final String recipient;

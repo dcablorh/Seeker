@@ -57,7 +57,13 @@ private data class Feedback(
 )
 
 @Composable
-fun ScanPanel() {
+fun ScanPanel(
+    walletAddress: String? = null,
+    walletBusy: Boolean = false,
+    paySummary: String? = null,
+    payResult: String? = null,
+    onPay: (proxyOrigin: String, request: ScanInput) -> Unit = { _, _ -> },
+) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -231,6 +237,9 @@ fun ScanPanel() {
         TextButton(onClick = { cameraVersion++; code = ScanInput.DEMO_PAYMENT; inspect(code, true) }) {
             Text("Use offline payment example")
         }
+        TextButton(onClick = { cameraVersion++; code = ScanInput.LIVE_DEMO_PAYMENT; inspect(code, false) }) {
+            Text("Use live devnet SOL payment")
+        }
     }
     request?.takeIf { it.payment() }?.let { input ->
         FieldPanel {
@@ -251,7 +260,44 @@ fun ScanPanel() {
             input.label?.takeIf { it.isNotEmpty() }?.let { Detail("Label supplied by request", it) }
             Detail("Recipient encoded in request", input.recipient, isIdentifier = true)
             input.mint?.let { Detail("Requested token mint", it, isIdentifier = true) }
-            FieldStatus("Preview only", "A label doesn't verify the merchant. No transaction has been created or sent.", FieldTone.Info)
+            when {
+                input.example -> FieldStatus("Preview only", "Offline fixture. No live payment intent is built.", FieldTone.Info)
+                input.mint != null -> FieldStatus(
+                    "SPL settle not live yet",
+                    "Native SOL Solana Pay requests can prepare a real unsigned transfer on solana:devnet. SPL/USDC settle is not wired in this build.",
+                    FieldTone.Warning,
+                )
+                origin == null -> FieldStatus(
+                    "Proxy required for live pay",
+                    "Configure the HTTPS backend origin, connect a wallet, then prepare the unsigned transfer.",
+                    FieldTone.Warning,
+                    action = { { TextButton(onClick = { showProxy = true }) { Text("Set up data source") } } },
+                )
+                walletAddress == null -> FieldStatus(
+                    "Wallet required",
+                    "Connect a Solana wallet (Fake Wallet on emulator is fine), then prepare the unsigned transfer. No signature is invented.",
+                    FieldTone.Warning,
+                )
+                else -> {
+                    FieldStatus(
+                        "Ready for live intent",
+                        "Builds an unsigned SOL transfer via the backend using a real solana:devnet blockhash, then asks the wallet to sign and send.",
+                        FieldTone.Ready,
+                    )
+                    Button(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = ActionHeight),
+                        shape = ControlCorner,
+                        enabled = !walletBusy,
+                        onClick = { onPay(origin!!, input) },
+                    ) { Text(if (walletBusy) "Waiting on wallet…" else "Prepare & sign live payment") }
+                }
+            }
+            paySummary?.let { FieldStatus("Payment intent", it, FieldTone.Info) }
+            payResult?.let { result ->
+                val ok = result.startsWith("Wallet returned a payment signature")
+                FieldStatus(if (ok) "Wallet signature returned" else "Payment update", result,
+                    if (ok) FieldTone.Ready else FieldTone.Warning)
+            }
         }
     }
     market?.let { data ->

@@ -16,6 +16,9 @@ import com.solanamobile.seekerconnect.WalletAvailability
 import com.solanamobile.seekerconnect.android.MwaSeekerLink
 import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
+import io.longtail.seeker.PayClient
+import io.longtail.seeker.ScanInput
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,8 +26,9 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-enum class WalletWork { Restore, Connect, Sign, Forget }
+enum class WalletWork { Restore, Connect, Sign, Forget, Pay }
 
 data class WalletUiState(
     val address: String? = null,
@@ -33,6 +37,8 @@ data class WalletUiState(
     val confirmedThisSession: Boolean = false,
     val message: String? = null,
     val challenge: String? = null,
+    val paySummary: String? = null,
+    val payResult: String? = null,
 ) {
     val isLoading: Boolean get() = work != null
 }
@@ -102,24 +108,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun disconnect() = viewModelScope.launch {
         perform(WalletWork.Forget) {
             seekerConnect.disconnect()
-            _uiState.update { it.copy(confirmedThisSession = false) }
+            _uiState.update { it.copy(confirmedThisSession = false, paySummary = null, payResult = null) }
             null
         }
     }
 
-    private suspend fun perform(work: WalletWork, action: suspend () -> String?) {
+    /**
+     * Builds a live unsigned Solana Pay transfer via the HTTPS backend, then asks the
+     * wallet to sign and send. Never invents a signature if the wallet declines or fails.
+     */
+    fun prepareAndSignPayment(host: ComponentActivity, origin: String, request: ScanInput) =
+        host.lifecycleScope.launch {
+            perform(WalletWork.Pay, recordAsPay = true) {
+                if (refreshWalletAvailability() == WalletAvailability.NONE) return@perform NO_WALLET_COPY
+                val address = _uiState.value.address
+                    ?: return@perform "Connect a wallet before preparing a live payment."
+                val intent = withContext(Dispatchers.IO) { PayClient.prepare(origin, address, request) }
+                val summary = "Network ${intent.network}: send ${intent.amountSol} SOL " +
+                    "(${intent.lamports} lamports) to ${intent.recipient.take(4)}…${intent.recipient.takeLast(4)}. " +
+                    "Blockhash ${intent.recentBlockhash.take(8)}…"
+                _uiState.update { it.copy(paySummary = summary, challenge = intent.disclaimer) }
+                val signatures = seekerConnect.signAndSendTransactions(host, listOf(intent.transaction))
+                val signature = signatures.singleOrNull()
+                    ?: return@perform "Wallet returned no payment signature. No confirmation is claimed."
+                "Wallet returned a payment signature on ${intent.network}. " +
+                    "Explorer: https://explorer.solana.com/tx/${Base58.encodeToString(signature)}?cluster=${intent.network}. " +
+                    "Signature: ${Base58.encodeToString(signature)}"
+            }
+        }
+
+    private suspend fun perform(work: WalletWork, recordAsPay: Boolean = false, action: suspend () -> String?) {
         if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(work = work, message = null, challenge = null) }
+        _uiState.update {
+            it.copy(
+                work = work,
+                message = if (recordAsPay) it.message else null,
+                challenge = null,
+                paySummary = if (recordAsPay) null else it.paySummary,
+                payResult = if (recordAsPay) null else it.payResult,
+            )
+        }
         try {
             val message = action()
-            _uiState.update { it.copy(message = message) }
+            if (recordAsPay) _uiState.update { it.copy(payResult = message) }
+            else _uiState.update { it.copy(message = message) }
         } catch (e: SeekerConnectException) {
             if (e.code == SeekerConnectException.Code.NO_WALLET_FOUND) refreshWalletAvailability()
-            _uiState.update { it.copy(message = walletFailureCopy(e.code)) }
+            val copy = walletFailureCopy(e.code)
+            if (recordAsPay) _uiState.update { it.copy(payResult = copy) }
+            else _uiState.update { it.copy(message = copy) }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: IllegalStateException) {
+            val copy = e.message ?: "The payment intent could not be prepared."
+            if (recordAsPay) _uiState.update { it.copy(payResult = copy) }
+            else _uiState.update { it.copy(message = copy) }
+        } catch (e: IllegalArgumentException) {
+            val copy = e.message ?: "The payment request is invalid."
+            if (recordAsPay) _uiState.update { it.copy(payResult = copy) }
+            else _uiState.update { it.copy(message = copy) }
         } catch (_: Exception) {
-            _uiState.update { it.copy(message = "The wallet action did not complete. Try again.") }
+            val copy = "The wallet action did not complete. Try again."
+            if (recordAsPay) _uiState.update { it.copy(payResult = copy) }
+            else _uiState.update { it.copy(message = copy) }
         } finally {
             _uiState.update { it.copy(work = null) }
         }
