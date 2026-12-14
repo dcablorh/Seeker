@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.longtail.seeker.official",
+      "sha256_cert_fingerprints": [
+        "1E:08:FF:7B:A6:8E:FF:59:4F:E6:D6:EA:5C:41:0D:BC:66:E2:E9:34:98:79:98:94:45:F9:1A:F3:9A:AF:8A:2E"
+      ]
+    }
+  }
+]
