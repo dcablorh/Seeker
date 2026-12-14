@@ -12,6 +12,7 @@ import com.solanamobile.seekerconnect.DappIdentity
 import com.solanamobile.seekerconnect.SeekerConnect
 import com.solanamobile.seekerconnect.SeekerConnectConfig
 import com.solanamobile.seekerconnect.SeekerConnectException
+import com.solanamobile.seekerconnect.SeekerSignAndSendOptions
 import com.solanamobile.seekerconnect.WalletAvailability
 import com.solanamobile.seekerconnect.android.MwaSeekerLink
 import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
@@ -146,12 +147,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (refreshWalletAvailability() == WalletAvailability.NONE) return@perform NO_WALLET_COPY
                 val address = _uiState.value.address
                     ?: return@perform "Connect a wallet before preparing a live payment."
-                val intent = withContext(Dispatchers.IO) { PayClient.prepare(origin, address, request) }
-                val summary = "Network ${intent.network}: send ${intent.amountSol} SOL " +
-                    "(${intent.lamports} lamports) to ${intent.recipient.take(4)}…${intent.recipient.takeLast(4)}. " +
-                    "Blockhash ${intent.recentBlockhash.take(8)}…"
-                _uiState.update { it.copy(paySummary = summary, challenge = intent.disclaimer) }
-                val signatures = seekerConnect.signAndSendTransactions(host, listOf(intent.transaction))
+                // Open the wallet session first, then build the transfer inside it. Devnet blockhashes can
+                // expire in well under a minute, so fetching one before a slow wallet launch made sends fail
+                // with BlockhashNotFound. Fetching it after the session is ready keeps the window short.
+                var prepared: PayClient.Intent? = null
+                val signatures = seekerConnect.transact<List<ByteArray>>(host) { _ ->
+                    val fresh = withContext(Dispatchers.IO) { PayClient.prepare(origin, address, request) }
+                    prepared = fresh
+                    val summary = "Network ${fresh.network}: send ${fresh.amountSol} SOL " +
+                        "(${fresh.lamports} lamports) to ${fresh.recipient.take(4)}…${fresh.recipient.takeLast(4)}. " +
+                        "Blockhash ${fresh.recentBlockhash.take(8)}…"
+                    _uiState.update { it.copy(paySummary = summary, challenge = fresh.disclaimer) }
+                    signAndSendTransactions(listOf(fresh.transaction), SeekerSignAndSendOptions())
+                }
+                val intent = prepared ?: return@perform "The payment intent could not be prepared."
                 val signature = signatures.singleOrNull()
                     ?: return@perform "Wallet returned no payment signature. No confirmation is claimed."
                 _uiState.update { it.copy(paySignatureReturned = true) }
