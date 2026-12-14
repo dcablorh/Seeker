@@ -52,8 +52,8 @@ import io.longtail.seeker.FieldStamp
 import io.longtail.seeker.FieldStatus
 import io.longtail.seeker.FieldTone
 import io.longtail.seeker.ScanPanel
-import io.longtail.seeker.SlipMasthead
-import io.longtail.seeker.SlipHero
+import io.longtail.seeker.SeekerMasthead
+import io.longtail.seeker.ScanIntro
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(0xFFF7F4F1.toInt(), 0xFF1E1712.toInt()),
+            navigationBarStyle = SystemBarStyle.auto(0xFFF6F5F4.toInt(), 0xFF1D1C1B.toInt()),
         )
         setContent {
             KotlinComposeMinimalTheme {
@@ -78,12 +78,12 @@ class MainActivity : ComponentActivity() {
                                 .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            SlipMasthead {
+                            SeekerMasthead {
                                 focus.clearFocus()
                                 model.refreshWalletAvailability()
                                 scope.launch { walletTarget.bringIntoView() }
                             }
-                            SlipHero()
+                            ScanIntro()
                             ScanPanel(
                                 walletAddress = walletState.address,
                                 walletBusy = walletState.isLoading,
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                                 onDisconnect = { model.disconnect() },
                                 onRefresh = { model.refreshWalletAvailability() },
                             )
-                            Text("DEVNET ONLY · NO MAINNET TRANSFERS",
+                            Text("Payments use Solana Devnet",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(

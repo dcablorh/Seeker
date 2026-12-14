@@ -2,7 +2,7 @@
     <style name="Theme.KotlinComposeMinimal" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowBackground">#1E1712</item>
-        <item name="android:colorAccent">#F0B18F</item>
+        <item name="android:windowBackground">#1D1C1B</item>
+        <item name="android:colorAccent">#A6D1FF</item>
     </style>
 </resources>

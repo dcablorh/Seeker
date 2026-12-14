@@ -1,5 +1,39 @@
 # Seeker Scan & Pay
 
+**Submission description:** A native Android tool that reads a Solana QR and shows the mint, payment details and live market context before the user opens a wallet.
+
+**Track:** [Seeker Mobile Apps](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/)
+
+## Why this matters
+
+Someone at a checkout counter can scan a QR faster than they can inspect its contents. Seeker surfaces what the code asks for: the exact mint or payment recipient and the amount. If it is a token, the app can fetch market and safety signals. For supported Devnet SOL requests, the user can review the prepared transfer before choosing whether to approve it in a compatible wallet.
+
+| What the judge can check | How to verify |
+|---|---|
+| Native scan and review | Install the Android APK, then photograph a Solana QR or paste the same contents into the scanner. Compare the decoded details. |
+| Real market lookup | Use a token mint such as SOL, JUP or JitoSOL. Inspect the CoinGecko attribution, lookup time, market metrics and separately displayed safety signals. |
+| Wallet handoff | Open the Devnet SOL request. Check the destination and amount before wallet approval. The archived intent shows an unsigned transfer, so it does not establish payment. |
+
+**If the landing page is unavailable:** Use the [Android release](https://github.com/dcablorh/Seeker/releases/tag/v0.3.0-hackathon), [Devnet QR](docs/evidence/live-devnet-payment-qr.png), [captured unsigned Devnet response](docs/evidence/pay-intent-devnet.json) and [walkthrough](docs/demo-script.md). The APK is an earlier build. The repository has newer scanner code. Review the [native scanner](app/src/main/java/io/longtail/seeker/ScanPanel.kt) and [payment-intent builder](backend/pay.mjs).
+
+### How CoinGecko API is used
+
+CoinGecko supplies price, liquidity, volume, price change and token safety signals through a server proxy.
+
+### How Solana Mobile is used
+
+The Kotlin Compose app uses Solana Mobile Wallet Adapter for wallet handoff. The backend uses `@solana/web3.js` and a recent Devnet blockhash to serialize a native SOL transfer for the wallet. The Android scan and wallet-signing sequence still needs a fresh device recording. The hosted `/app` route was unavailable in the latest browser check.
+
+**Deployed program used by the project:** Solana System Program on Devnet, `11111111111111111111111111111111`. The native transfer instruction invokes this built-in program. The recipient in the evidence is a wallet address. [Devnet Explorer](https://explorer.solana.com/address/11111111111111111111111111111111?cluster=devnet) · [Solana program reference](https://solana.com/developers/docs/core/programs/builtin-programs)
+
+### Built during the December 1–15 window
+
+The official-template Android scanner, CoinGecko proxy, native scan review and unsigned Devnet payment-intent path. See the [template provenance](docs/official-template.md).
+
+**Judging focus:** Demonstrate the native camera and the exact mint or recipient, then connect and sign on Android through Mobile Wallet Adapter.
+
+**Pitch:** “Scan the QR and read what it asks for before opening a wallet. Seeker makes the encoded details and market evidence visible on Android.”
+
 Native Android (Kotlin / Jetpack Compose) companion for Long Tail **Seeker Mobile Apps**: scan a Solana mint or Solana Pay QR → CoinGecko-backed market context via a **server proxy** → Mobile Wallet Adapter on **solana:devnet**. Not a PWA or WebView wrap.
 
 **Track:** [Seeker Mobile Apps with CoinGecko data](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/) · **Network:** Devnet (no cash value)
@@ -53,7 +87,7 @@ See [docs/apk-release.md](docs/apk-release.md) for release builds and the GitHub
   - `/onchain/simple/networks/solana/token_price/{mint}?include_24hr_price_change=true`: 24h price change.
 - The response verifies the mint matches and returns `priceUsd`, `reserveUsd`, `volume24hUsd`, `priceChange24hPct`, `topPool`, `safety`, plain-language `flags`, a `decision`, `completeness` with an `unavailable` list, and `attribution: "Data by CoinGecko API"`. If an enrichment call fails, that field is `null` and listed in `unavailable`. Nothing is filled in.
 - Live check (Dec 12, 2026): `GET https://seeker-proxy.vercel.app/api/token/So11111111111111111111111111111111111111112` and `.../DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` (BONK) both return `"completeness": "complete"`.
-- UI credits **Data by CoinGecko API** on live market cards and in the persistent footer. Offline fixtures are labeled and do **not** claim a live CG response.
+- UI credits **Data by CoinGecko API** on live market cards and in the persistent footer. Market lookup errors show a recovery action without synthetic figures.
 - If the Analyst key is not configured, market lookup returns a clear offline/error state; QR parse and Devnet pay **intent** still work.
 
 ---
@@ -84,7 +118,7 @@ Place files under [docs/screenshots/](docs/screenshots/) (see that folder’s RE
 | File | Content |
 |------|---------|
 | `01-home-scan.png` | Home + capture / live SOL payment preview |
-| `02-market-attribution.png` | CG card + **Data by CoinGecko API** (or labeled offline fixture if key deferred) |
+| `02-market-attribution.png` | CG card + **Data by CoinGecko API** |
 | `03-wallet-connect.png` | MWA connect on Devnet (**device**) |
 | `04-pay-intent-sign.png` | Prepare & sign live payment (**device**) |
 

@@ -1,5 +1,15 @@
 # ≤3 min demo script — Seeker Scan & Pay
 
+## 60-second judging cut
+
+| Time | What to say and show |
+|---|---|
+| 0–10 seconds | A Solana QR can ask for money before someone has had a chance to read its recipient and amount. |
+| 10–40 seconds | On Android, scan a token mint and point to the live market source. Open the Devnet payment request and review its recipient and amount. |
+| 40–60 seconds | On a device with a compatible wallet, show the approval prompt. Show a returned signature only if the wallet actually returns one. Report settlement only if independently checked. |
+
+**If the live demo is down:** Use the Devnet QR and the captured unsigned payment intent. These prove the payload and server response. Device scan and wallet approval still require a live device run.
+
 **Network:** solana:devnet (no cash value)  
 **Honesty:** Intent/QR proven in CI/repo; **MWA connect + sign must run on phone/emulator** (Royale).
 

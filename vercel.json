@@ -1,12 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "mkdir -p vercel-static && cp web/icon.png vercel-static/icon.png && cp backend/landing.html vercel-static/landing.html && echo ok > vercel-static/health.txt",
+  "buildCommand": "mkdir -p vercel-static && cp web/icon.png vercel-static/icon.png && cp backend/landing.html vercel-static/landing.html && cp docs/evidence/live-devnet-payment-qr.png vercel-static/practice-qr.png && echo ok > vercel-static/health.txt",
   "outputDirectory": "vercel-static",
   "installCommand": "npm install --omit=dev --ignore-scripts",
   "functions": {
     "api/index.mjs": {
-      "includeFiles": "backend/**",
+      "includeFiles": "{backend/**,docs/evidence/live-devnet-payment-qr.png}",
       "maxDuration": 30
     }
   },
@@ -14,6 +14,10 @@
     {
       "source": "/app",
       "destination": "/landing.html"
+    },
+    {
+      "source": "/live-devnet-payment-qr.png",
+      "destination": "/practice-qr.png"
     },
     {
       "source": "/(.*)",

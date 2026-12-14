@@ -26,14 +26,11 @@ class ExampleInstrumentedTest {
     val app = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun offlinePaymentExampleIsReadOnlyAndVisiblyLabeled() {
-        app.onNodeWithText("Use offline payment example").assertDoesNotExist()
+    fun offlineExamplesAreNotOfferedInScanTools() {
         app.onNodeWithText("More tools").performScrollTo().performClick()
-        app.onNodeWithText("Use offline payment example").performScrollTo().performClick()
-        app.onNodeWithText("DEMO REQUEST").assertExists()
-        app.onNodeWithText("12.50 USDC").assertExists()
-        app.onNodeWithText("DEMO MARKET DATA").assertExists()
-        app.onNodeWithText("A label doesn't verify the merchant. No transaction has been created or sent.").assertExists()
+        app.onNodeWithText("Use offline payment example").assertDoesNotExist()
+        app.onNodeWithText("Use offline token example").assertDoesNotExist()
+        app.onNodeWithText("Load Devnet SOL request").performScrollTo().assertIsDisplayed()
     }
 
     @Test
