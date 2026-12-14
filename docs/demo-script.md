@@ -1,38 +1,26 @@
-# ≤3 min demo script — QRious
+# QRious · Android demo recording
 
-The released v0.3.0 APK predates the rename; its old labels are expected in a recording.
+The goal is to show what a payment code asks for, then prove the installed app can connect to a test wallet and sign **a message, not a payment**.
 
-## 60-second judging cut
+## Prepare the device
 
-| Time | What to say and show |
-|---|---|
-| 0–10 seconds | A Solana QR can ask for money before someone has had a chance to read its recipient and amount. |
-| 10–40 seconds | On Android, scan a token mint and point to the live market source. Open the Devnet payment request and review its recipient and amount. |
-| 40–60 seconds | On a device with a compatible wallet, show the approval prompt. Show a returned signature only if the wallet actually returns one. Report settlement only if independently checked. |
+- Install the [released v0.3.0 Devnet APK](https://github.com/dcablorh/qrious/releases/tag/v0.3.0-hackathon) on a test Android device or emulator. Use a compatible test wallet, such as [Solana Mobile Fake Wallet v1](https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile%2Fwallet-adapter-mobile%402.3.0/fakewallet-v1-release.apk). Use a throwaway Devnet wallet, not a personal wallet.
+- The v0.3.0 APK identifies itself as **Seeker Scan & Pay** in the wallet prompt. The capture should show the actual prompt, not a recreated one.
+- Open the [practice QR](evidence/live-devnet-payment-qr.png) on a second screen, or paste the request contents from the [practice intent record](evidence/pay-intent-devnet.json). For market lookup, use the public Wrapped SOL mint `So11111111111111111111111111111111111111112`.
+- Check that the recorder captures the wallet approval sheet and does not expose account setup or recovery details. Record narration or add it after capturing.
 
-**If the live demo is down:** Use the Devnet QR and the captured unsigned payment intent. These prove the payload and server response. Device scan and wallet approval still require a live device run.
+## One-minute judging cut
 
-**Network:** solana:devnet (no cash value)  
-**Honesty:** Intent/QR proven in CI/repo; **MWA connect + sign must run on phone/emulator** (Royale).
+| Time | Show on the actual device | Say |
+|---|---|---|
+| 0:00–0:08 | Open QRious on Android. | “A QR sticker tells you where to point your camera, not who gets paid.” |
+| 0:08–0:22 | Scan the practice code. Show recipient, requested **0.001 SOL**, and Devnet. | “Here are the details the code actually contains. Nothing has been signed.” |
+| 0:22–0:36 | Look up Wrapped SOL. Show a real returned quote, timestamp, and **Data by CoinGecko API**. | “This is market context for the exact mint, not a guarantee the token is safe.” |
+| 0:36–0:58 | Open wallet test. Choose **Connect test wallet**, then **Sign test message**. Show the wallet prompt and, if returned, the signature result. | “The wallet signs a Devnet test message. No payment is sent.” |
+| 0:58–1:05 | Hold on the result and show the release tag. | “This is the v0.3.0 Android build linked in the README.” |
 
-## Storyboard
+Capture two to four stills from the same run: decoded request, live CoinGecko result, wallet approval, and signed-message result. Use the [screenshot folder](screenshots/) for real device captures only. If lookup, connection, or signing fails, show the actual error rather than inserting a mock result.
 
-| Time | On camera | Say |
-|------|-----------|-----|
-| 0:00–0:20 | Install APK from Release or `adb install` | Native Android Seeker companion — not a website wrap. |
-| 0:20–0:50 | Wallet section → Connect Fake Wallet / Seeker | Mobile Wallet Adapter on Devnet. Empty test wallet. |
-| 0:50–1:20 | Scan `docs/evidence/live-devnet-payment-qr.png` or **Use live devnet SOL payment** | Local QR decode → transfer preview (recipient, 0.001 SOL). |
-| 1:20–1:50 | Optional mint + HTTPS proxy (if Analyst key set) | CoinGecko price/reserves via backend only. Point at **Data by CoinGecko API**. If no key: show offline/error honesty. |
-| 1:50–2:30 | **Prepare & sign live payment** → wallet sheet | Backend built unsigned tx with real blockhash; wallet alone confirms. |
-| 2:30–3:00 | Signature / explorer link or clear decline | No keys in APK; Devnet; end. |
+## Optional: show a Devnet payment separately
 
-## Cut if behind
-
-Ship: install → connect → scan live SOL QR → prepare intent → **sign on device**. Skip SPL/USDC and NFC.
-
-## Pre-roll checklist
-
-- [ ] APK installed; Fake Wallet only on disposable emulator
-- [ ] Backend HTTPS origin configured in app (pay intent)
-- [ ] `npm run prove:pay` green beforehand (optional B-roll of JSON evidence)
-- [ ] Attribution footer visible
+Only if needed, demonstrate the flow from unsigned SOL intent to wallet approval on the test network. The [archived unsigned response](evidence/pay-intent-devnet.json) is an example of what the backend prepared, not proof that a transfer was signed or settled. Report settlement only if verified independently. The one-minute flow above does not require a payment, test funds, or the web landing page.
