@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Inspect Solana mints and payment requests on Android before opening your wallet.">
+<meta name="theme-color" content="#201712">
+<title>Seeker Scan &amp; Pay</title>
+<style>
+html,body { background:#201712; color:#fff3df; }
+:root { color-scheme:dark; --surface:#32231c; --ink:#fff3df; --muted:#ddc7b0; --line:#826652; --accent:#f2bd91; font:16px/1.55 system-ui,sans-serif; }
+*,*::before,*::after { box-sizing:border-box; }
+body { margin:0; }
+header,main,footer { width:min(1200px,calc(100% - clamp(32px,8vw,112px))); margin-inline:auto; }
+header,footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem 1.5rem; border-block-end:1px solid var(--line); padding:.8rem 0; }
+header a,footer a { min-height:44px; display:inline-flex; align-items:center; }
+a { color:var(--accent); text-underline-offset:.25em; }
+a:hover { color:#fff; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:5px; }
+.brand { color:var(--ink); font-weight:750; text-decoration:none; }
+nav { display:flex; flex-wrap:wrap; gap:1rem; }
+.hero { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); align-items:center; gap:clamp(26px,7vw,95px); padding-block:clamp(42px,9vw,125px); }
+.kicker { margin:0; color:var(--accent); font:600 .75rem/1.4 ui-monospace,monospace; letter-spacing:.09em; text-transform:uppercase; }
+h1,h2 { font-family:"Trebuchet MS",system-ui,sans-serif; text-wrap:balance; }
+h1 { margin:.16em 0 .24em; font-size:clamp(3.1rem,6.2vw,6.1rem); line-height:.92; letter-spacing:-.075em; }
+h2 { font-size:clamp(1.8rem,4vw,3.2rem); line-height:1; letter-spacing:-.05em; }
+p { color:var(--muted); }
+.hero p:not(.kicker) { max-width:42ch; }
+.download { display:inline-flex; align-items:center; gap:1.25rem; min-height:48px; padding:.65rem 1rem; margin-top:.6rem; border-radius:6px; background:var(--accent); color:#1a2515; font-weight:750; text-decoration:none; }
+.download:hover { background:#efffd5; color:#1a2515; }
+.scan { margin:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.scan svg { display:block; width:100%; padding:clamp(22px,5vw,56px); aspect-ratio:1.2; }
+.scan figcaption { padding:.7rem 1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.8rem; }
+.flow { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:clamp(12px,5vw,60px); padding-block:clamp(25px,5vw,62px); border-top:1px solid var(--line); }
+.flow h2 { margin-top:0; }
+.flow dl { margin:0; }
+.flow dl div { display:grid; grid-template-columns:minmax(70px,.5fr) minmax(0,1.5fr); gap:1rem; border-bottom:1px solid var(--line); padding:.85rem 0; }
+dt { font-weight:750; }
+dd { margin:0; color:var(--muted); }
+footer { border-block-start:1px solid var(--line); border-block-end:0; color:var(--muted); }
+@keyframes viewfinder-in { from { opacity:.42; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+@media (prefers-reduced-motion:no-preference) { .hero-copy { animation:viewfinder-in 215ms ease-out both; } .scan svg { animation:viewfinder-in 240ms ease-out 65ms both; } }
+@media (max-width:740px) { .hero,.flow { grid-template-columns:1fr; } .scan { max-width:480px; } }
+
+.hero { padding-block:clamp(48px,8vw,116px); }
+.hero h1 { font:400 clamp(3rem,6.7vw,7.1rem)/.93 Georgia,serif; }
+.hero h1 span { display:block; }
+.hero h1 span:last-child { font-style:italic; color:var(--accent); }
+.scan { position:relative; border-radius:8px; box-shadow:0 0 0 5px #38261c; }
+.scan figcaption { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.scan::before { content:""; opacity:0; position:absolute; inset:15% 12% auto; height:1px; background:var(--accent); pointer-events:none; box-shadow:0 0 18px 2px #f2bd91a1; }
+.download:hover { background:#ffdac0; }
+@media (prefers-reduced-motion:no-preference) {
+ .hero-copy { animation:none; }
+ .hero h1 span,.hero-copy > p,.download { animation:viewfinder-in 240ms ease-out both; }
+ .hero h1 span:last-child { animation-delay:65ms; }
+ .hero-copy > p:not(.kicker) { animation-delay:110ms; }
+ .download { animation-delay:155ms; }
+ .scan::before { animation:copper-scan 250ms ease-out 240ms both; }
+}
+@keyframes copper-scan { 0% { opacity:0; transform:translateY(0); } 25%,75% { opacity:.85; } 100% { opacity:0; transform:translateY(clamp(110px,18vw,250px)); } }
+</style>
+</head>
+<body>
+<header><a class="brand" href="/app">Seeker Scan &amp; Pay</a><nav aria-label="App"><a href="#workflow">How it works</a><a href="https://github.com/dcablorh/Seeker">Source</a></nav></header>
+<main>
+<section class="hero" aria-labelledby="title">
+<div class="hero-copy"><p class="kicker">Android · Solana Devnet</p><h1 id="title"><span>Scan the code.</span> <span>Read the details.</span></h1><p>Inspect the mint or payment details behind a Solana QR code before opening your wallet.</p><a class="download" href="https://github.com/dcablorh/Seeker/releases/tag/v0.3.0-hackathon">Get the Devnet demo <span aria-hidden="true">↗</span></a></div>
+<figure class="scan">
+<svg viewBox="0 0 260 190" aria-hidden="true" fill="none">
+<path stroke="#826652" d="M16 47h228M16 95h228M16 143h228M50 15v160m40-160v160m40-160v160m40-160v160m40-160v160"/>
+<path stroke="#f2bd91" stroke-width="3" d="M45 53V32h25m120 0h25v21m0 84v21h-25m-120 0H45v-21"/>
+<path stroke="#f2bd91" stroke-width="6" d="M89 61h28v28H89zM143 61h28v28h-28zM89 108h28v28H89z"/>
+<path fill="#f2bd91" d="M97 69h12v12H97zm54 0h12v12h-12zm-54 47h12v12H97zm44-9h13v13h-13zm17 15h13v14h-13zm-16 8h9v8h-9z"/>
+</svg>
+<figcaption>Illustrative scan view <span>Mint or payment QR</span></figcaption>
+</figure>
+</section>
+<section class="flow" id="workflow" aria-labelledby="flow-title">
+<h2 id="flow-title">From QR code to wallet</h2>
+<dl>
+<div><dt>Scan</dt><dd>Read a QR code from a photo or paste its contents.</dd></div>
+<div><dt>Inspect</dt><dd>Look up a token mint or review the amount and recipient on a payment request.</dd></div>
+<div><dt>Approve</dt><dd>Review and sign supported Devnet payments in your wallet.</dd></div>
+</dl>
+</section>
+</main>
+<footer><span>Seeker Scan &amp; Pay</span><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></footer>
+</body>
+</html>

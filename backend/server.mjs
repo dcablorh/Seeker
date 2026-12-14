@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { buildPaymentIntent } from './pay.mjs';
+
+const landing = await readFile(new URL('./landing.html', import.meta.url));
 
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const SOURCE_DOC = 'https://docs.coingecko.com/reference/token-data-contract-address';
@@ -211,6 +214,10 @@ export function makeServer({
       });
       res.end(JSON.stringify(value));
     };
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.url?.split('?')[0] === '/app') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff' });
+      return res.end(req.method === 'GET' ? landing : undefined);
+    }
     if (req.method === 'OPTIONS') return respond(204, { ok: true });
     if ((req.url === '/health' || req.url === '/') && req.method === 'GET') {
       return respond(200, { status: 'ok', network, rpcConfigured: Boolean(rpcUrl) });
