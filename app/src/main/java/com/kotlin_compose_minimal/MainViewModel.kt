@@ -18,6 +18,8 @@ import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCach
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
 import io.longtail.seeker.PayClient
 import io.longtail.seeker.ScanInput
+import io.longtail.seeker.SeekerClient
+import io.longtail.seeker.DEFAULT_PROXY_ORIGIN
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +43,7 @@ data class WalletUiState(
     val paySignatureReturned: Boolean = false,
     val paySummary: String? = null,
     val payResult: String? = null,
+    val seekerSignals: String? = null,
 ) {
     val isLoading: Boolean get() = work != null
 }
@@ -67,9 +70,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         seekerConnect.authorization
-            .onEach { authorization -> _uiState.update { it.copy(address = authorization?.accounts?.firstOrNull()?.address) } }
+            .onEach { authorization ->
+                val address = authorization?.accounts?.firstOrNull()?.address
+                val changed = address != _uiState.value.address
+                _uiState.update { it.copy(address = address, seekerSignals = if (changed) null else it.seekerSignals) }
+                if (address != null && changed) loadSeekerSignals(address)
+            }
             .launchIn(viewModelScope)
         viewModelScope.launch { perform(WalletWork.Restore) { seekerConnect.restore(); null } }
+    }
+
+    private fun loadSeekerSignals(address: String) = viewModelScope.launch {
+        _uiState.update { it.copy(seekerSignals = "Checking Seeker Genesis Token and SKR…") }
+        val text = try {
+            withContext(Dispatchers.IO) { SeekerClient.summary(DEFAULT_PROXY_ORIGIN, address) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            "Seeker Genesis Token and SKR check unavailable right now."
+        }
+        if (_uiState.value.address == address) _uiState.update { it.copy(seekerSignals = text) }
     }
 
     fun refreshWalletAvailability(): WalletAvailability? {

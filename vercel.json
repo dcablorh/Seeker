@@ -26,6 +26,10 @@
     {
       "source": "/api/pay/intent",
       "destination": "/api/index"
+    },
+    {
+      "source": "/api/seeker/:owner",
+      "destination": "/api/index"
     }
   ],
   "cleanUrls": true

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { buildPaymentIntent } from './pay.mjs';
+import { seekerSignals } from './seeker.mjs';
 
 const landing = await readFile(new URL('./landing.html', import.meta.url));
 const practiceQr = await readFile(new URL('../docs/evidence/live-devnet-payment-qr.png', import.meta.url));
@@ -12,6 +13,8 @@ const API = 'https://pro-api.coingecko.com/api/v3/onchain';
 const ENDPOINT = API + '/networks/solana/tokens/';
 export const tokenUrl = (mint) => ENDPOINT + mint + '?include=top_pools';
 export const infoUrl = (mint) => ENDPOINT + mint + '/info';
+// Wider pool list (same CoinGecko ranking as include=top_pools, 20 per page) so spoofed pools can be skipped.
+export const poolsUrl = (mint) => ENDPOINT + mint + '/pools?sort=h24_volume_usd_liquidity_desc&page=1';
 export const changeUrl = (mint) => API + '/simple/networks/solana/token_price/' + mint +
   '?include_24hr_price_change=true&include_24hr_vol=true&include_total_reserve_in_usd=true';
 const TTL_MS = 30_000;
@@ -43,6 +46,13 @@ export function decimal(s) {
   if (i.length > 60) return null;
   return f ? i + '.' + f.slice(0, 18) : i;
 }
+// USD totals (reserves, volume, market cap) are shown to the cent; price keeps its precision.
+export const usd = (s) => {
+  const d = decimal(s);
+  if (d === null) return null;
+  const [i, f = ''] = d.split('.');
+  return f ? i + '.' + (f + '00').slice(0, 2) : i;
+};
 const signed = (s) => {
   if (typeof s === 'number' && Number.isFinite(s)) s = String(s);
   if (typeof s !== 'string' || s.length > 60 || !/^-?\d+(\.\d+)?$/.test(s)) return null;
@@ -54,22 +64,43 @@ const flag = (s) => s === 'yes' || s === 'no' || s === 'unknown' ? s : null;
 const fail = (status, detail) => Object.assign(new Error(detail), { status });
 const isBig = (usd, floor) => usd !== null && BigInt(usd.split('.')[0]) >= floor;
 
-function topPools(payload, mint) {
+const POOL_YOUNG_MS = 30 * 24 * 3600 * 1000;
+const POOL_SUSPECT_FLOOR_USD = 1_000_000;
+// A pool created in the last 30 days that reports at least $1M in reserves but trades under 5% of that
+// in 24h is treated as an inflated-liquidity listing (e.g. look-alike "MONERO / SOL" pools on wrapped SOL).
+export function isSuspectPool(p, nowMs) {
+  const a = p?.attributes || {};
+  const reserve = Number(a.reserve_in_usd);
+  const volume = Number(a.volume_usd?.h24);
+  const created = Date.parse(a.pool_created_at);
+  if (!Number.isFinite(reserve) || reserve < POOL_SUSPECT_FLOOR_USD) return false;
+  if (!Number.isFinite(created) || !Number.isFinite(nowMs) || nowMs - created > POOL_YOUNG_MS) return false;
+  return !(Number.isFinite(volume) && volume >= reserve * 0.05);
+}
+
+function topPools(payload, mint, extraPools, nowMs) {
   const ids = (payload?.data?.relationships?.top_pools?.data || []).map(p => p?.id);
   const byId = new Map((Array.isArray(payload?.included) ? payload.included : [])
     .filter(p => p?.type === 'pool').map(p => [p.id, p]));
-  return ids.map(id => byId.get(id)).filter(Boolean).slice(0, 3).map(p => {
+  const ranked = ids.map(id => byId.get(id)).filter(Boolean);
+  const seen = new Set(ranked.map(p => p.id));
+  for (const p of Array.isArray(extraPools?.data) ? extraPools.data : []) {
+    if (p?.type === 'pool' && !seen.has(p.id)) { seen.add(p.id); ranked.push(p); }
+  }
+  const hidden = ranked.filter(p => isSuspectPool(p, nowMs));
+  const pools = ranked.filter(p => !isSuspectPool(p, nowMs)).slice(0, 3).map(p => {
     const a = p.attributes || {};
     const rel = p.relationships || {};
     return {
       address: text(a.address, null),
       name: text(a.name, 'Pool'),
       dex: text(rel.dex?.data?.id, null),
-      reserveUsd: decimal(a.reserve_in_usd),
-      volume24hUsd: decimal(a.volume_usd?.h24),
+      reserveUsd: usd(a.reserve_in_usd),
+      volume24hUsd: usd(a.volume_usd?.h24),
       tokenIsBase: rel.base_token?.data?.id === 'solana_' + mint,
     };
   });
+  return { pools, hidden: hidden.map(p => text(p.attributes?.name, 'Pool')) };
 }
 
 function safetyFrom(info, mint) {
@@ -94,10 +125,10 @@ export function toScreenData(payload, mint, fetchedAt, extras = {}) {
   if (d?.type !== 'token' || a?.address !== mint) throw fail(502, 'The provider returned a different token.');
   const simple = extras.simple?.data?.attributes;
   const priceUsd = decimal(a.price_usd);
-  const reserveUsd = decimal(a.total_reserve_in_usd);
-  const volume24hUsd = decimal(a.volume_usd?.h24) ?? decimal(simple?.h24_volume_usd?.[mint]);
+  const reserveUsd = usd(a.total_reserve_in_usd);
+  const volume24hUsd = usd(a.volume_usd?.h24) ?? usd(simple?.h24_volume_usd?.[mint]);
   const priceChange24hPct = signed(simple?.h24_price_change_percentage?.[mint]);
-  const pools = topPools(payload, mint);
+  const { pools, hidden } = topPools(payload, mint, extras.pools, Date.parse(fetchedAt));
   const safety = safetyFrom(extras.info, mint);
   const flags = [];
   if (safety?.mintAuthority === 'yes') flags.push('Mint authority is still active (supply can change).');
@@ -107,6 +138,9 @@ export function toScreenData(payload, mint, fetchedAt, extras = {}) {
   if (safety?.top10HolderPct !== null && safety?.top10HolderPct !== undefined && Number(safety.top10HolderPct) > 50)
     flags.push('Top 10 holders own ' + safety.top10HolderPct + '% of supply.');
   if (safety === null) flags.push('CoinGecko security data is unavailable for this mint.');
+  if (hidden.length > 0)
+    flags.push('Skipped ' + hidden.length + ' new pool' + (hidden.length === 1 ? '' : 's') + ' (' + [...new Set(hidden)].slice(0, 2).join(', ') +
+      ') whose reported reserves are far above 24h volume. Total reserves may include them.');
   const decision = priceUsd === null || reserveUsd === null ? 'Incomplete market data' :
     /^0+(\.0+)?$/.test(priceUsd) ? 'No reported price' :
     !isBig(reserveUsd, 10_000n) ? 'Low reported reserves' :
@@ -119,8 +153,8 @@ export function toScreenData(payload, mint, fetchedAt, extras = {}) {
     mode: 'live', network: 'solana', mint, fetchedAt,
     name: text(a.name, 'Solana token'), symbol: text(a.symbol, 'Unknown'),
     priceUsd, reserveUsd, volume24hUsd, priceChange24hPct,
-    marketCapUsd: decimal(a.market_cap_usd), fdvUsd: decimal(a.fdv_usd),
-    topPool: pools[0] ?? null, topPools: pools,
+    marketCapUsd: usd(a.market_cap_usd), fdvUsd: usd(a.fdv_usd),
+    topPool: pools[0] ?? null, topPools: pools, hiddenPoolCount: hidden.length,
     safety, flags, decision,
     completeness: unavailable.length === 0 ? 'complete' : 'partial', unavailable,
     attribution: ATTRIBUTION,
@@ -130,6 +164,7 @@ export function toScreenData(payload, mint, fetchedAt, extras = {}) {
       endpoints: [
         '/onchain/networks/solana/tokens/{mint}?include=top_pools',
         '/onchain/networks/solana/tokens/{mint}/info',
+        '/onchain/networks/solana/tokens/{mint}/pools',
         '/onchain/simple/networks/solana/token_price/{mint}',
       ],
       documentation: SOURCE_DOC,
@@ -158,6 +193,7 @@ export function makeServer({
   fetcher = fetch,
   clock = Date.now,
   payBuilder = buildPaymentIntent,
+  seekerLookup = seekerSignals,
   rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com',
   network = process.env.SOLANA_NETWORK || 'devnet',
 } = {}) {
@@ -181,10 +217,11 @@ export function makeServer({
       // Optional enrichments: a failure there marks fields unavailable, never invents them.
       const optional = (url) => fetcher(url, init)
         .then(res => res.ok ? res.json() : null).catch(() => null);
-      const [primary, info, simple] = await Promise.all([
+      const [primary, info, simple, pools] = await Promise.all([
         fetcher(tokenUrl(mint), init).then(res => ({ res }), () => ({ res: null })),
         optional(infoUrl(mint)),
         optional(changeUrl(mint)),
+        optional(poolsUrl(mint)),
       ]);
       const r = primary.res;
       if (!r) throw fail(503, 'CoinGecko could not be reached.');
@@ -194,7 +231,7 @@ export function makeServer({
       let payload;
       try { payload = await r.json(); }
       catch { throw fail(502, 'CoinGecko returned an unexpected response.'); }
-      const value = toScreenData(payload, mint, new Date(clock()).toISOString(), { info, simple });
+      const value = toScreenData(payload, mint, new Date(clock()).toISOString(), { info, simple, pools });
       cache.delete(mint);
       cache.set(mint, { value, expires: clock() + TTL_MS });
       while (cache.size > MAX_CACHE_SIZE) cache.delete(cache.keys().next().value);
@@ -240,6 +277,12 @@ export function makeServer({
       return;
     }
     if (req.method !== 'GET') return respond(405, { error: 'Unsupported method for this route.' });
+    const seeker = /^\/api\/seeker\/([A-Za-z0-9]{32,44})$/.exec(req.url || '');
+    if (seeker) {
+      if (!isPubkey(seeker[1])) return respond(400, { error: 'Expected a Solana wallet address at /api/seeker/:owner.' });
+      try { return respond(200, await seekerLookup(seeker[1])); }
+      catch (err) { return respond(err.status || 502, { error: err.status ? err.message : 'Seeker signals are unavailable.' }); }
+    }
     const match = /^\/api\/token\/([A-Za-z0-9]{32,44})$/.exec(req.url || '');
     if (!match || !isPubkey(match[1])) return respond(400, { error: 'Expected a Solana mint at /api/token/:mint.' });
     if (!key) return respond(503, { error: 'Server-side CoinGecko access is not configured.' });

@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 const val DEFAULT_PROXY_ORIGIN = "https://seeker-proxy.vercel.app"
 
 private val liveTokenChoices = listOf(
+    "SKR" to "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3",
     "USDC" to ScanInput.USDC,
     "JUP" to "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
     "JitoSOL" to "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn",

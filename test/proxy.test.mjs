@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { decimal, isPubkey, makeServer, toScreenData, tokenUrl } from '../backend/server.mjs';
+import { decimal, isPubkey, makeServer, toScreenData, tokenUrl, isSuspectPool } from '../backend/server.mjs';
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const WSOL = 'So11111111111111111111111111111111111111112';
@@ -22,9 +22,9 @@ test('validates the actual base58 decoded key length', () => {
     assert.equal(isPubkey(a), false);
 });
 
-test('provider map preserves precision and does not call missing market data safe', () => {
+test('provider map keeps USD totals to the cent and does not call missing market data safe', () => {
   const actual = toScreenData(sample(), USDC, '2026-12-10T10:00:00.000Z');
-  assert.equal(actual.reserveUsd, '23456.000000000000000000000000001');
+  assert.equal(actual.reserveUsd, '23456.00'); // USD totals are shown to the cent
   assert.equal(actual.source.provider, 'CoinGecko API');
   const partial = toScreenData(sample(USDC, { price_usd: null }), USDC, 'now');
   assert.equal(partial.decision, 'Incomplete market data');
@@ -152,8 +152,8 @@ test('long CoinGecko reserve strings are kept (fraction truncated), not dropped 
   assert.equal(decimal(longReserve), '1296277.572988413857298841');
   assert.equal(decimal('1'.repeat(61) + '.' + '1'.repeat(80)), null);
   const a = toScreenData(bonkToken, BONK, 'now', { info: bonkInfo, simple: bonkSimple });
-  assert.equal(a.reserveUsd, '1296277.572988413857298841');
-  assert.equal(a.volume24hUsd, '251653.492303144');
+  assert.equal(a.reserveUsd, '1296277.57');
+  assert.equal(a.volume24hUsd, '251653.49');
   assert.equal(a.priceChange24hPct, '3.0898');
   assert.equal(a.topPool.dex, 'orca');
   assert.equal(a.topPool.tokenIsBase, true);
@@ -185,9 +185,60 @@ test('HTTP entry: enrichment endpoints feed one response; failures degrade to un
   const r = await fetch(base + '/api/token/' + BONK);
   assert.equal(r.status, 200);
   const j = await r.json();
-  assert.equal(seen.length, 3);
+  assert.equal(seen.length, 4); // token, info, price change, pools
   assert.equal(j.safety.mintAuthority, 'no');
   assert.equal(j.priceChange24hPct, null);
   assert.deepEqual(j.unavailable, ['priceChange24hPct']);
   assert.ok(!JSON.stringify(j).includes('test-only'));
+});
+
+test('recent pools with reserves far above 24h volume are skipped as top pools', () => {
+  const now = '2026-12-14T20:00:00.000Z';
+  const pool = (id, name, reserve, vol, created, dex = 'raydium-clmm') => ({ id: 'solana_' + id, type: 'pool',
+    attributes: { address: id, name, reserve_in_usd: reserve, volume_usd: { h24: vol }, pool_created_at: created },
+    relationships: { dex: { data: { id: dex } }, base_token: { data: { id: 'solana_FAKE' } } } });
+  const fake = pool('P1', 'MONERO / SOL', '1667455282.49', '3330853.1', '2026-12-13T20:01:24Z');
+  const token = { ...bonkToken, data: { ...bonkToken.data, relationships: { top_pools: { data: [{ id: 'solana_P1', type: 'pool' }] } } },
+    included: [fake] };
+  const extra = { data: [fake, pool('P2', 'SOL / USDC', '14224850.1', '64631296.2', '2026-05-01T00:00:00Z', 'orca'),
+    pool('P3', 'Old / SOL', '50000000', '1000', '2025-01-01T00:00:00Z')] };
+  const a = toScreenData(token, BONK, now, { info: bonkInfo, simple: bonkSimple, pools: extra });
+  assert.equal(a.topPool.name, 'SOL / USDC');
+  assert.equal(a.topPool.dex, 'orca');
+  assert.deepEqual(a.topPools.map(p => p.name), ['SOL / USDC', 'Old / SOL']);
+  assert.equal(a.hiddenPoolCount, 1);
+  assert.ok(a.flags.some(f => /Skipped 1 new pool \(MONERO \/ SOL\)/.test(f)));
+  assert.equal(isSuspectPool(fake, Date.parse(now)), true);
+});
+
+test('GET /api/seeker/:owner returns Genesis Token and SKR signals; bad addresses are rejected', async t => {
+  const owner = '6cd32qbfkJJ8jWrt6XiGpnoLwh5HToxXhJ6Rz9Qs4zbN';
+  const base = await start(t, { key: 'test-only', seekerLookup: async (o) => ({ owner: o, genesisToken: { held: true } }) });
+  const r = await fetch(base + '/api/seeker/' + owner);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).genesisToken.held, true);
+  assert.equal((await fetch(base + '/api/seeker/' + '0'.repeat(40))).status, 400);
+});
+
+test('Genesis Token check requires Token-2022, the SGT mint authority and the SGT group', async () => {
+  const { seekerSignals, isGenesisMint, SGT_GROUP, SGT_MINT_AUTHORITY, TOKEN_2022, SKR_MINT } = await import('../backend/seeker.mjs');
+  const mintAcc = (authority, group, owner = TOKEN_2022) => ({ owner, data: { parsed: { type: 'mint', info: { mintAuthority: authority,
+    extensions: [{ extension: 'tokenGroupMember', state: { group } }] } } } });
+  assert.equal(isGenesisMint(mintAcc(SGT_MINT_AUTHORITY, SGT_GROUP)), true);
+  assert.equal(isGenesisMint(mintAcc('Fake1111111111111111111111111111', SGT_GROUP)), false);
+  assert.equal(isGenesisMint(mintAcc(SGT_MINT_AUTHORITY, 'OtherGroup')), false);
+  assert.equal(isGenesisMint(mintAcc(SGT_MINT_AUTHORITY, SGT_GROUP, 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA')), false);
+  const nft = (mint) => ({ account: { data: { parsed: { info: { mint, tokenAmount: { amount: '1', decimals: 0 } } } } } });
+  const fetcher = async (_url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    if (method === 'getTokenAccountsByOwner' && params[1].programId) return Response.json({ result: { value: [nft('M1'), nft('M2')] } });
+    if (method === 'getTokenAccountsByOwner' && params[1].mint === SKR_MINT)
+      return Response.json({ result: { value: [{ account: { data: { parsed: { info: { tokenAmount: { amount: '1500000', decimals: 6 } } } } } }] } });
+    if (method === 'getMultipleAccounts') return Response.json({ result: { value: [mintAcc('X', 'Y'), mintAcc(SGT_MINT_AUTHORITY, SGT_GROUP)] } });
+    return new Response('no', { status: 500 });
+  };
+  const s = await seekerSignals('6cd32qbfkJJ8jWrt6XiGpnoLwh5HToxXhJ6Rz9Qs4zbN', { fetcher, rpcUrl: 'http://rpc.test' });
+  assert.equal(s.genesisToken.held, true);
+  assert.equal(s.genesisToken.mint, 'M2');
+  assert.equal(s.skr.balance, '1.5');
 });
