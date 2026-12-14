@@ -51,9 +51,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Identity URI is the hosted Seeker proxy origin (serves /icon.png). Override with -PseekerIdentityOrigin.
     // See https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
+    private val appName = application.getString(R.string.app_name)
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("Seeker Scan & Pay", application.getString(R.string.wallet_identity_uri), "icon.png"),
+            identity = DappIdentity(appName, application.getString(R.string.wallet_identity_uri), "icon.png"),
             chain = "solana:devnet",
         ),
         MwaSeekerLink(application),
@@ -97,7 +98,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         perform(WalletWork.Sign) {
             if (refreshWalletAvailability() == WalletAvailability.NONE) return@perform NO_WALLET_COPY
             val address = checkNotNull(_uiState.value.address)
-            val message = "Seeker Scan & Pay devnet demo. This message does not approve a payment or grant application permissions. Challenge: ${UUID.randomUUID()}"
+            val message = "${appName} devnet demo. This message does not approve a payment or grant application permissions. Challenge: ${UUID.randomUUID()}"
             _uiState.update { it.copy(challenge = message) }
             val challenge = message.encodeToByteArray()
             val signed = seekerConnect.signMessages(host, listOf(address), listOf(challenge)).single()

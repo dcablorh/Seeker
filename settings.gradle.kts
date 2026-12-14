@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "seeker-scan-pay-official"
+rootProject.name = "QRious"
 include(":app")

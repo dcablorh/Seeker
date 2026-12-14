@@ -1,4 +1,6 @@
-# ≤3 min demo script — Seeker Scan & Pay
+# ≤3 min demo script — QRious
+
+The released v0.3.0 APK predates the rename; its old labels are expected in a recording.
 
 ## 60-second judging cut
 

@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -128,7 +129,7 @@ internal fun SeekerMasthead(onWallet: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Image(painterResource(R.drawable.ic_copper_mark), contentDescription = null, modifier = Modifier.size(32.dp))
-        Text("Seeker", color = MaterialTheme.colorScheme.onBackground,
+        Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         TextButton(onClick = onWallet, shape = ControlCorner, modifier = Modifier.heightIn(min = ActionHeight)) {
             Text("Wallet test")

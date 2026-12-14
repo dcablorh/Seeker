@@ -1,4 +1,6 @@
-# Seeker Scan & Pay
+# QRious
+
+Formerly **Copper Slip**. The published v0.3.0 APK predates the rename and retains its old app and wallet labels.
 
 **Submission description:** A native Android tool that reads a Solana QR and shows the mint, payment details and live market context before the user opens a wallet.
 
@@ -6,7 +8,7 @@
 
 ## Why this matters
 
-Someone at a checkout counter can scan a QR faster than they can inspect its contents. Seeker surfaces what the code asks for: the exact mint or payment recipient and the amount. If it is a token, the app can fetch market and safety signals. For supported Devnet SOL requests, the user can review the prepared transfer before choosing whether to approve it in a compatible wallet.
+Someone at a checkout counter can scan a QR faster than they can inspect its contents. QRious surfaces what the code asks for: the exact mint or payment recipient and the amount. If it is a token, the app can fetch market and safety signals. For supported Devnet SOL requests, the user can review the prepared transfer before choosing whether to approve it in a compatible wallet.
 
 | What the judge can check | How to verify |
 |---|---|
@@ -32,7 +34,7 @@ The official-template Android scanner, CoinGecko proxy, native scan review and u
 
 **Judging focus:** Demonstrate the native camera and the exact mint or recipient, then connect and sign on Android through Mobile Wallet Adapter.
 
-**Pitch:** “Scan the QR and read what it asks for before opening a wallet. Seeker makes the encoded details and market evidence visible on Android.”
+**Pitch:** “Scan the QR and read what it asks for before opening a wallet. QRious makes the encoded details and market evidence visible on Android.”
 
 Native Android (Kotlin / Jetpack Compose) companion for Long Tail **Seeker Mobile Apps**: scan a Solana mint or Solana Pay QR → CoinGecko-backed market context via a **server proxy** → Mobile Wallet Adapter on **solana:devnet**. Not a PWA or WebView wrap.
 
@@ -99,7 +101,7 @@ See [docs/apk-release.md](docs/apk-release.md) for release builds and the GitHub
 - **Scan / QR** — local decode of mint or Solana Pay URI (`docs/evidence/live-devnet-payment-qr.png`).
 - **Live pay intent** — backend `POST /api/pay/intent` fetches a **real** Devnet recent blockhash and returns an **unsigned** SOL transfer. The app calls `signAndSendTransactions`; only a wallet-returned signature is shown as confirmation. No fabricated sigs or balances.
 - SPL / Jupiter → USDC settle is **not** wired yet (honest 501 / in-app warning).
-- Wallet identity: **Seeker Scan & Pay**, URI `https://seeker-proxy.vercel.app`, icon `/icon.png` (served by the proxy). Override with `-PseekerIdentityOrigin=https://your-domain` and host Digital Asset Links there for verified production builds.
+- Wallet identity in new builds: **QRious** (the released v0.3.0 APK still shows **Seeker Scan & Pay**), URI `https://seeker-proxy.vercel.app`, icon `/icon.png` (served by the proxy). Override with `-PseekerIdentityOrigin=https://your-domain` and host Digital Asset Links there for verified production builds.
 
 Reproducible intent proof (no device required):
 
