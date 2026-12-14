@@ -21,6 +21,6 @@ test('Vercel build emits the landing and practice QR at their public paths', t =
   assert.ok(read('icon.png').length > 0);
   assert.equal(read('health.txt').toString().trim(), 'ok');
   assert.deepEqual(config.rewrites.map(({ source }) => source),
-    ['/', '/health', '/api/token/:mint', '/api/pay/intent']);
+    ['/', '/health', '/api/token/:mint', '/api/pay/intent', '/api/seeker/:owner']);
   assert.ok(config.rewrites.every(({ destination }) => destination === '/api/index'));
 });

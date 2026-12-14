@@ -264,10 +264,10 @@ export function makeServer({
       }
     }
     if (req.method === 'OPTIONS') return respond(204, { ok: true });
-    if ((req.url === '/health' || req.url === '/') && req.method === 'GET') {
+    if ((path === '/health' || path === '/') && req.method === 'GET') {
       return respond(200, { status: 'ok', network, rpcConfigured: Boolean(rpcUrl) });
     }
-    if (req.url === '/api/pay/intent' && req.method === 'POST') {
+    if (path === '/api/pay/intent' && req.method === 'POST') {
       try {
         const body = await readJson(req);
         respond(200, await payBuilder(body, { rpcUrl, network }));
@@ -277,13 +277,13 @@ export function makeServer({
       return;
     }
     if (req.method !== 'GET') return respond(405, { error: 'Unsupported method for this route.' });
-    const seeker = /^\/api\/seeker\/([A-Za-z0-9]{32,44})$/.exec(req.url || '');
+    const seeker = /^\/api\/seeker\/([A-Za-z0-9]{32,44})$/.exec(path || '');
     if (seeker) {
       if (!isPubkey(seeker[1])) return respond(400, { error: 'Expected a Solana wallet address at /api/seeker/:owner.' });
       try { return respond(200, await seekerLookup(seeker[1])); }
       catch (err) { return respond(err.status || 502, { error: err.status ? err.message : 'Seeker signals are unavailable.' }); }
     }
-    const match = /^\/api\/token\/([A-Za-z0-9]{32,44})$/.exec(req.url || '');
+    const match = /^\/api\/token\/([A-Za-z0-9]{32,44})$/.exec(path || '');
     if (!match || !isPubkey(match[1])) return respond(400, { error: 'Expected a Solana mint at /api/token/:mint.' });
     if (!key) return respond(503, { error: 'Server-side CoinGecko access is not configured.' });
     try { respond(200, await lookup(match[1])); }
