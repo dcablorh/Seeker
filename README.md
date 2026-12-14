@@ -1,176 +1,59 @@
 # QRious
 
-Formerly **Copper Slip**. The published v0.3.0 APK predates the rename and retains its old app and wallet labels.
+**See what a QR code is asking before you pay.**
 
-**Submission description:** A native Android tool that reads a Solana QR and shows the mint, payment details and live market context before the user opens a wallet.
+QRious is a native Android app for reading Solana payment requests and looking up tokens before you open your wallet. Scan a QR code with your camera or paste its contents. QRious shows the recipient and requested amount for a payment, or the exact mint address and available CoinGecko data for a token.
 
-**Track:** [Seeker Mobile Apps](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/)
+[Download the Android Devnet APK](https://github.com/dcablorh/qrious/releases/download/v0.3.0-hackathon/seeker-scan-pay-v0.3.0-debug.apk) · [View the release](https://github.com/dcablorh/qrious/releases/tag/v0.3.0-hackathon) · [Try the practice QR](docs/evidence/live-devnet-payment-qr.png)
 
-## Why this matters
+## Why QRious matters
 
-Someone at a checkout counter can scan a QR faster than they can inspect its contents. QRious surfaces what the code asks for: the exact mint or payment recipient and the amount. If it is a token, the app can fetch market and safety signals. For supported Devnet SOL requests, the user can review the prepared transfer before choosing whether to approve it in a compatible wallet.
+At a busy checkout counter, the QR sticker looks like part of the shop. But the sticker and the payment details it encodes are two different things. The [FTC has warned about scammers placing their own QR codes over legitimate ones](https://consumer.ftc.gov/consumer-alerts/2026/09/see-qr-code-parked-somewhere-dont-scan-ityet). The same habit that makes checkout quick can make it easy to skip checking who gets paid.
 
-| What the judge can check | How to verify |
-|---|---|
-| Native scan and review | Install the Android APK, then photograph a Solana QR or paste the same contents into the scanner. Compare the decoded details. |
-| Real market lookup | Use a token mint such as SOL, JUP or JitoSOL. Inspect the CoinGecko attribution, lookup time, market metrics and separately displayed safety signals. |
-| Wallet handoff | Open the Devnet SOL request. Check the destination and amount before wallet approval. The archived intent shows an unsigned transfer, so it does not establish payment. |
+QRious gives you a moment to check. Compare the recipient and amount with what the merchant gave you. If you're looking up a token, start with its mint address rather than relying on a familiar name or symbol. If a detail doesn't match, stop and confirm with the merchant through a channel you trust.
 
-**If the landing page is unavailable:** Use the [Android release](https://github.com/dcablorh/Seeker/releases/tag/v0.3.0-hackathon), [Devnet QR](docs/evidence/live-devnet-payment-qr.png), [captured unsigned Devnet response](docs/evidence/pay-intent-devnet.json) and [walkthrough](docs/demo-script.md). The APK is an earlier build. The repository has newer scanner code. Review the [native scanner](app/src/main/java/io/longtail/seeker/ScanPanel.kt) and [payment-intent builder](backend/pay.mjs).
+QRious **shows what the code says**. It does not verify who placed the code, who controls the recipient address, or whether a token is safe. Missing evidence stays unknown. Scanning does not sign or send a transaction.
 
-### How CoinGecko API is used
+## Try it on Android
 
-CoinGecko supplies price, liquidity, volume, price change and token safety signals through a server proxy.
+1. **Install the [v0.3.0 Devnet APK](https://github.com/dcablorh/qrious/releases/tag/v0.3.0-hackathon).** It is a debug build for testing; the on-screen branding in this APK may differ from the current source. Use a test device or emulator with a compatible test wallet. Devnet SOL has no cash value.
+2. **Read a payment request.** Open the [practice QR](docs/evidence/live-devnet-payment-qr.png) on a second screen and scan it, or paste its Solana Pay contents. Check the recipient and the requested **0.001 SOL** before opening your wallet. This preview does not send money.
+3. **Look up a real token.** Paste the Wrapped SOL mint, `So11111111111111111111111111111111111111112`. With the HTTPS market proxy available, check the lookup time, source attribution, and any fields marked unavailable.
+4. **Test the wallet without paying.** Connect a compatible test wallet through Solana Mobile Wallet Adapter and choose **Sign test message**. Review the prompt yourself. A returned test-message signature is not a payment.
 
-### How Solana Mobile is used
+You can use the APK and practice QR without opening the web landing page. For recording, see the [demo walkthrough](docs/demo-script.md). The [unsigned Devnet intent JSON](docs/evidence/pay-intent-devnet.json) shows what the backend prepared, not a wallet signature or a settled payment. Wallet signing and submission screenshots still need to be captured on an Android device or emulator; the [capture checklist](docs/screenshots/README.md) is not proof that this has happened.
 
-The Kotlin Compose app uses Solana Mobile Wallet Adapter for wallet handoff. The backend uses `@solana/web3.js` and a recent Devnet blockhash to serialize a native SOL transfer for the wallet. The Android scan and wallet-signing sequence still needs a fresh device recording. The hosted `/app` route was unavailable in the latest browser check.
+**APK SHA-256:** `f31b65e58736589755acc41adfa4d9135e34dd88e7776aa54f5d8ed6f865433c`
 
-**Deployed program used by the project:** Solana System Program on Devnet, `11111111111111111111111111111111`. The native transfer instruction invokes this built-in program. The recipient in the evidence is a wallet address. [Devnet Explorer](https://explorer.solana.com/address/11111111111111111111111111111111?cluster=devnet) · [Solana program reference](https://solana.com/developers/docs/core/programs/builtin-programs)
+## Where the data comes from
 
-### Built during the December 1–15 window
+**CoinGecko.** When you request a market lookup, the app sends a public token mint to an HTTPS proxy. The proxy combines CoinGecko's on-chain token data, token info, and price change. The app shows available price, reserves, trading volume, top-pool and token-risk signals such as mint or freeze authority and holder concentration. Live results are credited **Data by CoinGecko API**. The API key stays on the server, never in the APK. If the provider omits a field or the proxy is unavailable, QRious does not fill the gap with invented data.
 
-The official-template Android scanner, CoinGecko proxy, native scan review and unsigned Devnet payment-intent path. See the [template provenance](docs/official-template.md).
+**Solana.** Payment requests are decoded locally. For a supported native SOL payment on Devnet, the backend uses a recent blockhash to prepare an unsigned transfer. It uses Solana's [built-in System Program](https://solana.com/developers/docs/core/programs/builtin-programs), not a custom on-chain program. The wallet handles approval and signing on the device; the backend doesn't hold or use wallet keys. A returned transaction signature is not independent proof that a payment settled. SPL-token payments, swap-to-USDC settlement, and mainnet checkout are not supported by this demo.
 
-**Judging focus:** Demonstrate the native camera and the exact mint or recipient, then connect and sign on Android through Mobile Wallet Adapter.
+## Run from source
 
-**Pitch:** “Scan the QR and read what it asks for before opening a wallet. QRious makes the encoded details and market evidence visible on Android.”
-
-Native Android (Kotlin / Jetpack Compose) companion for Long Tail **Seeker Mobile Apps**: scan a Solana mint or Solana Pay QR → CoinGecko-backed market context via a **server proxy** → Mobile Wallet Adapter on **solana:devnet**. Not a PWA or WebView wrap.
-
-**Track:** [Seeker Mobile Apps with CoinGecko data](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/) · **Network:** Devnet (no cash value)
-
----
-
-## Setup
-
-**Prereqs:** JDK 21, Android Studio with API 37 SDK, Node 20+, disposable emulator (or device).
+Use **Node.js 22**, **JDK 21**, and **Android SDK 37** for the full build. The Android app is built with Kotlin and Jetpack Compose, not a WebView.
 
 ```sh
-git clone https://github.com/dcablorh/Seeker.git
-cd Seeker
-cp backend/.env.example backend/.env   # leave COINGECKO_API_KEY empty until Analyst key is available
-npm install
+git clone https://github.com/dcablorh/qrious.git
+cd qrious
+npm ci
 npm test
 ./gradlew :app:assembleDebug
-./scripts/check-apk.sh                 # asserts no CoinGecko key/header markers in the APK
+./scripts/check-apk.sh
 ```
 
-**Backend (HTTPS required for the app):**
+The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. See the [Android build and release guide](docs/apk-release.md) for more.
+
+To run the proxy locally:
 
 ```sh
-# backend/.env — secrets stay on the server only
-COINGECKO_API_KEY=          # deferred / optional for QR+pay-intent demo
-SOLANA_NETWORK=devnet
-SOLANA_RPC_URL=https://api.devnet.solana.com
-npm run serve               # then expose with a team HTTPS tunnel
+cp backend/.env.example backend/.env
+# Set COINGECKO_API_KEY in backend/.env for live token lookups. Do not commit it.
+node --env-file=backend/.env backend/server.mjs
 ```
 
-The app ships with the hosted Devnet proxy **prefilled**: `https://seeker-proxy.vercel.app` (serves `POST /api/pay/intent` and `GET /api/token/:mint`; the CoinGecko key stays server-side in Vercel env vars). Live lookups work on first launch. To use your own backend, open **Configure market proxy** and paste a different HTTPS origin (no path), or clear the field to stay offline.
+For phone testing, make the proxy available at an HTTPS origin you control, then enter that origin under **Configure market proxy**. Without a market key, you can still decode a QR locally, but you won't get live market results.
 
-**Fake Wallet (emulator):**
-
-```sh
-npx solana-mobile@0.6.0 device install fakewallet
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-See [docs/apk-release.md](docs/apk-release.md) for release builds and the GitHub Release download.
-
----
-
-## How CoinGecko API is used
-
-- Keys live **only** on the Node backend (`COINGECKO_API_KEY` in `backend/.env`). Never in the APK, client env, or git.
-- App sends **public mint addresses** to `GET /api/token/:mint` on your HTTPS proxy.
-- Backend calls three CoinGecko Pro onchain endpoints in parallel (30 s cache, server-side key):
-  - `/onchain/networks/solana/tokens/{mint}?include=top_pools`: [token data](https://docs.coingecko.com/reference/token-data-contract-address) (price, total reserves, 24h volume, market cap) plus the top 3 pools (name, DEX, reserves, 24h volume).
-  - `/onchain/networks/solana/tokens/{mint}/info`: security and holder signals (mint/freeze authority, honeypot flag, GT score, GT verified, holder count, top-10 holder share).
-  - `/onchain/simple/networks/solana/token_price/{mint}?include_24hr_price_change=true`: 24h price change.
-- The response verifies the mint matches and returns `priceUsd`, `reserveUsd`, `volume24hUsd`, `priceChange24hPct`, `topPool`, `safety`, plain-language `flags`, a `decision`, `completeness` with an `unavailable` list, and `attribution: "Data by CoinGecko API"`. If an enrichment call fails, that field is `null` and listed in `unavailable`. Nothing is filled in.
-- Live check (Dec 12, 2026): `GET https://seeker-proxy.vercel.app/api/token/So11111111111111111111111111111111111111112` and `.../DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` (BONK) both return `"completeness": "complete"`.
-- UI credits **Data by CoinGecko API** on live market cards and in the persistent footer. Market lookup errors show a recovery action without synthetic figures.
-- If the Analyst key is not configured, market lookup returns a clear offline/error state; QR parse and Devnet pay **intent** still work.
-
----
-
-## How Solana Mobile / MWA is used
-
-- **Seeker Connect** (Mobile Wallet Adapter) on chain `solana:devnet`.
-- **Connect** + **Sign test message** — human-readable challenge; not a payment.
-- **Scan / QR** — local decode of mint or Solana Pay URI (`docs/evidence/live-devnet-payment-qr.png`).
-- **Live pay intent** — backend `POST /api/pay/intent` fetches a **real** Devnet recent blockhash and returns an **unsigned** SOL transfer. The app calls `signAndSendTransactions`; only a wallet-returned signature is shown as confirmation. No fabricated sigs or balances.
-- SPL / Jupiter → USDC settle is **not** wired yet (honest 501 / in-app warning).
-- Wallet identity in new builds: **QRious** (the released v0.3.0 APK still shows **Seeker Scan & Pay**), URI `https://seeker-proxy.vercel.app`, icon `/icon.png` (served by the proxy). Override with `-PseekerIdentityOrigin=https://your-domain` and host Digital Asset Links there for verified production builds.
-
-Reproducible intent proof (no device required):
-
-```sh
-npm run prove:pay   # → docs/evidence/pay-intent-devnet.json
-```
-
-**Device MWA connect / sign / video is required on a phone or emulator** (Royale owns that capture).
-
----
-
-## Screenshots
-
-Place files under [docs/screenshots/](docs/screenshots/) (see that folder’s README):
-
-| File | Content |
-|------|---------|
-| `01-home-scan.png` | Home + capture / live SOL payment preview |
-| `02-market-attribution.png` | CG card + **Data by CoinGecko API** |
-| `03-wallet-connect.png` | MWA connect on Devnet (**device**) |
-| `04-pay-intent-sign.png` | Prepare & sign live payment (**device**) |
-
-Until device captures land, judges can use QR fixtures + intent JSON under [docs/evidence/](docs/evidence/).
-
----
-
-## ≤3 min demo script
-
-Full storyboard: [docs/demo-script.md](docs/demo-script.md)
-
-| Time | Beat |
-|------|------|
-| 0:00–0:20 | Install APK; native Android (not a website); Devnet badge honesty |
-| 0:20–0:50 | **MWA connect** Fake Wallet / Seeker (**device required**) |
-| 0:50–1:20 | Scan or paste live Devnet SOL payment QR; show transfer preview |
-| 1:20–1:50 | Optional: mint → CoinGecko proxy card + attribution (**key when available**) |
-| 1:50–2:30 | **Prepare & sign live payment** — unsigned intent → wallet sign (**device required**) |
-| 2:30–3:00 | Receipt / signature from wallet only; “keys never on device”; Data by CoinGecko API |
-
-Intent/QR path is already proven in-repo (`npm run prove:pay`). **Connect + sign must be filmed on phone/emulator.**
-
----
-
-## APK / release
-
-- Debug: `app/build/outputs/apk/debug/app-debug.apk`
-- Key-in-APK check: `./scripts/check-apk.sh` (also `./scripts/assert-no-key-in-apk.sh`)
-- **Install (debug APK v0.3.0, Devnet demo build):** [seeker-scan-pay-v0.3.0-debug.apk](https://github.com/dcablorh/Seeker/releases/download/v0.3.0-hackathon/seeker-scan-pay-v0.3.0-debug.apk). Release page: https://github.com/dcablorh/Seeker/releases/tag/v0.3.0-hackathon (debug-signed; for Fake Wallet / Seeker Devnet demos; hosted proxy prefilled).
-- SHA-256: `f31b65e58736589755acc41adfa4d9135e34dd88e7776aa54f5d8ed6f865433c`
-- Previous build: [v0.2.0-hackathon](https://github.com/dcablorh/Seeker/releases/tag/v0.2.0-hackathon) (required manual proxy setup).
-
-Details: [docs/apk-release.md](docs/apk-release.md).
-
----
-
-## Security
-
-- No private keys or Analyst keys in the repo or APK.
-- `.gitignore` excludes `.env`, keystores, APKs.
-- Server signs nothing with user keys; wallet signs on device.
-
-## Attribution
-
-In-app: **Data by CoinGecko API**. Devnet has no cash value.
-
-## What’s deferred / stretch
-
-- Analyst CoinGecko key (Royale deferred) — market live card waits on it.
-- Device MWA sign + ≤3 min submission video (Royale).
-- SPL/USDC settle, NFC, dApp Store / SKR / Genesis notes.
-
-[Official template provenance](docs/official-template.md) · Seeker track only (not Consumer).
+Built December 1–15 for the [Long Tail hackathon's Seeker Mobile Apps track](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/), starting from the [official Solana Mobile template](docs/official-template.md).
