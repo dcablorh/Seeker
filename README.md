@@ -28,6 +28,8 @@ QRious is a native Android app (Kotlin, Jetpack Compose) for the Solana Mobile /
 
 <img src="docs/evidence/phantom-real-phone-connect.jpg" width="240" alt="QRious on a real Android phone showing a connected Phantom address">
 
+QRious is the product name. The repository is `dcablorh/qrious` (earlier working name: Seeker Scan & Pay), and the hosted proxy keeps the `seeker-proxy` project name.
+
 Submitted to the Superteam Earn **Long Tail** hackathon (Superteam x CoinGecko). Data by CoinGecko API.
 
 ## What judges can verify
@@ -70,7 +72,7 @@ Captured with `adb exec-out screencap` on 14 Dec 2026 from an Android 11 emulato
 
 ## Problem
 
-A payment QR sticker and the payment it encodes are two different things. The [FTC has warned about scammers placing their own QR codes over real ones](https://consumer.ftc.gov/consumer-alerts/2026/09/see-qr-code-parked-somewhere-dont-scan-ityet). Token QR codes have the same problem: a familiar name or symbol says nothing about the mint behind it. Most wallets open straight into a signing prompt, so people sign before checking the recipient, the amount, or whether the token has real liquidity.
+A payment QR sticker and the payment it encodes are two different things. The [FTC has warned about scammers placing their own QR codes over real ones](https://www.wsmv.com/2026/09/08/look-twice-before-you-scan-scammers-are-replacing-qr-codes-parking-lots-feds-warn-heres-what-know/) (news report). Token QR codes have the same problem: a familiar name or symbol says nothing about the mint behind it. Most wallets open straight into a signing prompt, so people sign before checking the recipient, the amount, or whether the token has real liquidity.
 
 QRious puts one review step in between. It shows what the code says (recipient, amount, mint), adds CoinGecko market and risk data for the token, and only then opens the wallet. It does not verify who placed a code or who controls an address. Missing data stays marked as unavailable.
 
@@ -99,7 +101,7 @@ The proxy turns these into one response with plain-language risk flags. It skips
 ## Solana and Mobile Wallet Adapter
 
 - Wallet connection uses the official Mobile Wallet Adapter Kotlin client (`mobile-wallet-adapter-clientlib-ktx` 2.2.1, `MobileWalletAdapter` + `ActivityResultSender`, Devnet) in `MwaWallet.kt` and `MainViewModel.kt`. Connect, reauthorize, sign message and sign-and-send all go through the wallet; the app and backend never hold keys.
-- Works with any Mobile Wallet Adapter wallet (Seeker wallet, Phantom, Solflare, Backpack) via the standard `solana-wallet:` association, with wallet-neutral connect prompts.
+- Built on the standard `solana-wallet:` association with wallet-neutral connect prompts, so any Mobile Wallet Adapter wallet can be used. Tested with the Solana Mobile Fake Wallet over Mobile Wallet Adapter, and with Phantom through the deeplink connect below.
 - **Connect with Phantom (deeplink)** is an alternative that does not use a Mobile Wallet Adapter session: it follows Phantom's documented deeplink protocol (connect, signMessage, signAndSendTransaction) with an x25519 / XSalsa20-Poly1305 box in `PhantomLink.kt` and `NaclBox.kt`, and returns to the app through the `qrious://phantom` redirect. The crypto is unit-tested against a libsodium vector.
 - For a native SOL request, `PayClient.java` asks the proxy (`POST /api/pay/intent`, `backend/pay.mjs`) for an unsigned System Program transfer with a fresh blockhash. The app builds that intent **inside** the wallet session, after the wallet has opened, so the blockhash isn't used up while the wallet starts.
 - `GET /api/seeker/:owner` (`backend/seeker.mjs`, `SeekerClient.java`) checks mainnet for a Seeker Genesis Token (Token-2022 group member of `GT22s89n…`) and the SKR balance of the connected address.
@@ -136,7 +138,8 @@ QRious started from the [official Solana Mobile template](docs/official-template
 - Review screen, transfer preview, receipts and market cards: `ScanPanel.kt`, `FieldUi.kt`, `MainActivity.kt`
 - CoinGecko proxy with risk flags, inflated-pool filter and attribution: `backend/server.mjs`
 - Devnet payment intents and the in-session prepare step: `backend/pay.mjs`, `PayClient.java`, `MainViewModel.kt`
-- Seeker Genesis Token and SKR check: `backend/seeker.mjs`, `SeekerClient.java`
+- Seeker Genesis Token and SKR check, shown as an optional perks card that stays hidden if the lookup fails: `backend/seeker.mjs`, `SeekerClient.java`
+- Wallet connection through the official Mobile Wallet Adapter Kotlin client and a Phantom deeplink option, with clear messages when a request is cancelled in the wallet: `MwaWallet.kt`, `PhantomLink.kt`, `NaclBox.kt`, `MainViewModel.kt`
 - Digital Asset Links, web landing page, tests (`test/`, `mobile-core-tests/`)
 
 ## dApp Store and SKR readiness

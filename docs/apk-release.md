@@ -31,19 +31,21 @@ Host Digital Asset Links for that origin per [Solana Mobile docs](https://docs.s
 
 ## GitHub Release
 
-**Install / Releases page:** https://github.com/dcablorh/Seeker/releases/tag/v0.3.0-hackathon  
-**Direct APK (debug v0.3.0, Devnet demo):** https://github.com/dcablorh/Seeker/releases/download/v0.3.0-hackathon/seeker-scan-pay-v0.3.0-debug.apk  
-**SHA-256:** `f31b65e58736589755acc41adfa4d9135e34dd88e7776aa54f5d8ed6f865433c`
+**Latest release (v0.4.3, Devnet demo):** https://github.com/dcablorh/qrious/releases/tag/v0.4.3-hackathon  
+**Direct APK (debug build):** https://github.com/dcablorh/qrious/releases/download/v0.4.3-hackathon/qrious-v0.4.3-debug.apk  
+**SHA-256:** `e05919b5a5f18a3053346070fa4121db22d4a611397a34c3b41cf1bbb9f6c7b2`
 
-What changed in v0.3.0 (versionCode 2):
+What v0.4.3 contains:
 
-- Hosted proxy `https://seeker-proxy.vercel.app` is prefilled as the market and pay-intent origin. You can still edit or clear it under **Configure market proxy**. It contains no API key.
-- Wallet identity is **Seeker Scan & Pay** at `https://seeker-proxy.vercel.app` (icon `/icon.png`).
+- Wallet connection through the official Mobile Wallet Adapter Kotlin client (`mobile-wallet-adapter-clientlib-ktx` 2.2.1), plus a **Connect with Phantom (deeplink)** option that returns through the `qrious://phantom` redirect.
+- The Seeker card is an optional "Seeker perks" card: a Genesis Token badge and SKR balance when the connected wallet has them, a neutral note when it does not, and hidden if the lookup fails.
+- Connect, sign and send requests cancelled in the wallet show a clear message and clear any earlier result.
+- The hosted proxy `https://seeker-proxy.vercel.app` is prefilled as the market and pay-intent origin. You can edit or clear it under **Configure market proxy**. It contains no API key.
 - The market card shows 24h volume, 24h price change, top pool and DEX, CoinGecko security signals (mint/freeze authority, honeypot, GT score, top-10 holders) and flags, with **Data by CoinGecko API**.
 
-The hosted proxy serves `GET /api/token/:mint`, which combines `/onchain/networks/solana/tokens/{mint}?include=top_pools`, `/onchain/networks/solana/tokens/{mint}/info`, and `/onchain/simple/networks/solana/token_price/{mint}`. It also serves `POST /api/pay/intent`, which returns an unsigned Devnet SOL transfer.
+The hosted proxy serves `GET /api/token/:mint` (which combines the CoinGecko on-chain token, info, pools and token-price endpoints), `GET /api/seeker/:owner` (Seeker Genesis Token and SKR check) and `POST /api/pay/intent` (an unsigned Devnet SOL transfer).
 
-Previous build: https://github.com/dcablorh/Seeker/releases/tag/v0.2.0-hackathon
+Earlier builds: [v0.4.2](https://github.com/dcablorh/qrious/releases/tag/v0.4.2-hackathon), [v0.4.0](https://github.com/dcablorh/qrious/releases/tag/v0.4.0-hackathon), [v0.3.0](https://github.com/dcablorh/qrious/releases/tag/v0.3.0-hackathon).
 
 To publish a new build:
 
