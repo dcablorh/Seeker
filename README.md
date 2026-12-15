@@ -8,7 +8,7 @@
 [![demo video: YouTube](https://img.shields.io/badge/demo%20video-YouTube-d73a49?style=flat-square)](https://youtu.be/Sr5w-Vqv0p8)
 [![track: Seeker Mobile Apps](https://img.shields.io/badge/track-Seeker%20Mobile%20Apps-5a4fcf?style=flat-square)](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/)
 [![tests: 15 backend, 25 core passing](https://img.shields.io/badge/tests-15%20backend,%2025%20core%20passing-brightgreen?style=flat-square)](#evidence)
-[![download: Devnet APK v0.4.1](https://img.shields.io/badge/download-Devnet%20APK%20v0.4.1-3ddc84?style=flat-square)](https://github.com/dcablorh/qrious/releases/tag/v0.4.1-hackathon)
+[![download: Devnet APK v0.4.2](https://img.shields.io/badge/download-Devnet%20APK%20v0.4.2-3ddc84?style=flat-square)](https://github.com/dcablorh/qrious/releases/tag/v0.4.2-hackathon)
 [![network: Solana Devnet](https://img.shields.io/badge/network-Solana%20Devnet-9945ff?style=flat-square)](#solana-and-mobile-wallet-adapter)
 [![data by: CoinGecko API](https://img.shields.io/badge/data%20by-CoinGecko%20API-8cc351?style=flat-square)](https://www.coingecko.com/en/api)
 
@@ -20,9 +20,9 @@
 
 QRious is a native Android app (Kotlin, Jetpack Compose) for the Solana Mobile / Seeker track. It decodes Solana Pay requests and token mints on the device, shows CoinGecko on-chain market and risk data for the token, and hands native SOL payments to the wallet over Mobile Wallet Adapter.
 
-[Download the Devnet APK (v0.4.1)](https://github.com/dcablorh/qrious/releases/download/v0.4.1-hackathon/qrious-v0.4.1-debug.apk) · [Release notes](https://github.com/dcablorh/qrious/releases/tag/v0.4.1-hackathon) · [Practice QR](docs/evidence/live-devnet-payment-qr.png) · [Screenshots](docs/screenshots/README.md)
+[Download the Devnet APK (v0.4.2)](https://github.com/dcablorh/qrious/releases/download/v0.4.2-hackathon/qrious-v0.4.2-debug.apk) · [Release notes](https://github.com/dcablorh/qrious/releases/tag/v0.4.2-hackathon) · [Practice QR](docs/evidence/live-devnet-payment-qr.png) · [Screenshots](docs/screenshots/README.md)
 
-**APK SHA-256:** `031c23387d737a6f9914f135bfbc8781045bf9d4f86de8b907012651b37861dc`
+**APK SHA-256:** `0dbac88baa4a0a97ce261b7336c9624810a8bffcc24282e5a849cd61c128c1a0`
 
 Submitted to the Superteam Earn **Long Tail** hackathon (Superteam x CoinGecko). Data by CoinGecko API.
 
@@ -72,7 +72,7 @@ QRious puts one review step in between. It shows what the code says (recipient, 
 
 ## Judge quick start
 
-1. Install the [v0.4.1 APK](https://github.com/dcablorh/qrious/releases/tag/v0.4.1-hackathon) on an Android device or emulator (`adb install qrious-v0.4.1-debug.apk`).
+1. Install the [v0.4.2 APK](https://github.com/dcablorh/qrious/releases/tag/v0.4.2-hackathon) on an Android device or emulator (`adb install qrious-v0.4.2-debug.apk`).
 2. Install a Devnet test wallet. We used the Solana Mobile [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/tree/main/android/fakewallet) (build it from that repo, or use any MWA wallet set to Devnet).
 3. Open QRious, tap **Wallet test**, then **Connect**. Approve **Authorize** in the wallet. The app shows the connected address and a Seeker Genesis Token / SKR check for it.
 4. Tap **Sign test message** and approve it in the wallet. QRious shows the returned signature. This is not a payment.
@@ -94,8 +94,9 @@ The proxy turns these into one response with plain-language risk flags. It skips
 
 ## Solana and Mobile Wallet Adapter
 
-- Wallet connection uses Solana Mobile's Seeker Connect 0.2.0 (MWA 2) in `app/src/main/java/com/kotlin_compose_minimal/MainViewModel.kt`. Connect, reauthorize, sign message and sign-and-send all go through the wallet; the app and backend never hold keys.
-- Works with any Mobile Wallet Adapter wallet via the standard `solana-wallet:` association, with wallet-neutral connect prompts and a 120 s connect window.
+- Wallet connection uses the official Mobile Wallet Adapter Kotlin client (`mobile-wallet-adapter-clientlib-ktx` 2.2.1, `MobileWalletAdapter` + `ActivityResultSender`, Devnet) in `MwaWallet.kt` and `MainViewModel.kt`. Connect, reauthorize, sign message and sign-and-send all go through the wallet; the app and backend never hold keys.
+- Works with any Mobile Wallet Adapter wallet (Seeker wallet, Phantom, Solflare, Backpack) via the standard `solana-wallet:` association, with wallet-neutral connect prompts.
+- **Connect with Phantom (deeplink)** is an alternative that does not use a Mobile Wallet Adapter session: it follows Phantom's documented deeplink protocol (connect, signMessage, signAndSendTransaction) with an x25519 / XSalsa20-Poly1305 box in `PhantomLink.kt` and `NaclBox.kt`, and returns to the app through the `qrious://phantom` redirect. The crypto is unit-tested against a libsodium vector.
 - For a native SOL request, `PayClient.java` asks the proxy (`POST /api/pay/intent`, `backend/pay.mjs`) for an unsigned System Program transfer with a fresh blockhash. The app builds that intent **inside** the wallet session, after the wallet has opened, so the blockhash isn't used up while the wallet starts.
 - `GET /api/seeker/:owner` (`backend/seeker.mjs`, `SeekerClient.java`) checks mainnet for a Seeker Genesis Token (Token-2022 group member of `GT22s89n…`) and the SKR balance of the connected address.
 - The proxy serves `/.well-known/assetlinks.json` for the app identity, so wallets can verify the dApp origin.
@@ -179,4 +180,4 @@ Then enter your HTTPS proxy origin under **More tools → Configure market proxy
 
 ## Attribution
 
-Market data: **Data by CoinGecko API** ([CoinGecko](https://www.coingecko.com/en/api)). Wallet connection: Solana Mobile Seeker Connect and Mobile Wallet Adapter. Starting point: the official Solana Mobile template ([license](docs/LICENSE-SOLANA-TEMPLATE.txt)).
+Market data: **Data by CoinGecko API** ([CoinGecko](https://www.coingecko.com/en/api)). Wallet connection: Solana Mobile Mobile Wallet Adapter and Phantom deeplinks. Starting point: the official Solana Mobile template ([license](docs/LICENSE-SOLANA-TEMPLATE.txt)).

@@ -11,8 +11,8 @@ android {
         applicationId = "io.longtail.seeker.official"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.4.1"
+        versionCode = 4
+        versionName = "0.4.2"
         val identityOrigin = providers.gradleProperty("seekerIdentityOrigin").orElse("https://seeker-proxy.vercel.app").get()
         require(Regex("https://[A-Za-z0-9.-]+").matches(identityOrigin)) { "Use a plain HTTPS identity origin you control." }
         resValue("string", "wallet_identity_uri", identityOrigin)
@@ -53,9 +53,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.multimult)
-    implementation("com.solanamobile:mobile-wallet-adapter-clientlib:2.1.1")
-    implementation(libs.seeker.connect)
-    implementation(libs.seeker.connect.compose)
+    implementation("com.solanamobile:mobile-wallet-adapter-clientlib-ktx:2.2.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

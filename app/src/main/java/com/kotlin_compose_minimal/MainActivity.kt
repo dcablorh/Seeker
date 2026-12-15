@@ -40,8 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kotlin_compose_minimal.ui.theme.KotlinComposeMinimalTheme
-import com.solanamobile.seekerconnect.WalletAvailability
-import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
 import io.longtail.seeker.ActionHeight
 import io.longtail.seeker.ControlCorner
 import io.longtail.seeker.FieldHeading
@@ -57,9 +56,13 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
+    // Must be created in onCreate, before the Activity is STARTED.
+    private lateinit var sender: ActivityResultSender
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sender = ActivityResultSender(this)
+        if (savedInstanceState == null) model.onRedirect(intent?.data)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(0xFFF6F5F4.toInt(), 0xFF1D1C1B.toInt()),
@@ -91,14 +94,15 @@ class MainActivity : ComponentActivity() {
                                 paySummary = walletState.paySummary,
                                 payResult = walletState.payResult,
                                 onPay = { origin, request ->
-                                    model.prepareAndSignPayment(this@MainActivity, origin, request)
+                                    model.prepareAndSignPayment(this@MainActivity, sender, origin, request)
                                 },
                             )
                             WalletDemo(
                                 state = walletState,
                                 headingAndControl = Modifier.bringIntoViewRequester(walletTarget),
-                                onConnect = { model.connect(this@MainActivity) },
-                                onSignMessage = { model.signMessage(this@MainActivity) },
+                                onConnect = { model.connect(this@MainActivity, sender) },
+                                onConnectPhantom = { model.connectWithPhantom(this@MainActivity) },
+                                onSignMessage = { model.signMessage(this@MainActivity, sender) },
                                 onDisconnect = { model.disconnect() },
                                 onRefresh = { model.refreshWalletAvailability() },
                             )
@@ -118,6 +122,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        model.onRedirect(intent.data)
+    }
+
     override fun onResume() {
         super.onResume()
         model.refreshWalletAvailability()
@@ -129,6 +139,7 @@ private fun WalletDemo(
     state: WalletUiState,
     headingAndControl: Modifier,
     onConnect: () -> Unit,
+    onConnectPhantom: () -> Unit,
     onSignMessage: () -> Unit,
     onDisconnect: () -> Unit,
     onRefresh: () -> Unit,
@@ -145,21 +156,17 @@ private fun WalletDemo(
                         Text("Check for wallet")
                     }
                 }
-                WalletAvailability.NONE -> {
-                    FieldStatus("Wallet not available", NO_WALLET_COPY, FieldTone.Warning)
-                    Text("Install Fake Wallet on a test device or use a compatible Solana wallet.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = onRefresh, shape = ControlCorner, modifier = Modifier.heightIn(min = ActionHeight)) {
-                        Text("Check again")
-                    }
-                }
                 else -> if (state.address == null) {
-                    val connectModifier = Modifier.testTag("wallet-connect").heightIn(min = ActionHeight)
-                    if (state.availability == WalletAvailability.CERTIFIED) {
-                        SeekerConnectButton(modifier = connectModifier, onClick = onConnect, enabled = !state.isLoading)
-                    } else {
-                        Button(modifier = connectModifier, onClick = onConnect, shape = ControlCorner, enabled = !state.isLoading) {
-                            Text("Connect test wallet")
-                        }
+                    if (state.availability == WalletAvailability.NONE) {
+                        FieldStatus("No wallet app detected", "No Mobile Wallet Adapter wallet answered. Phantom can still connect through its link.", FieldTone.Warning)
+                    }
+                    Button(modifier = Modifier.testTag("wallet-connect").heightIn(min = ActionHeight), onClick = onConnect,
+                        shape = ControlCorner, enabled = !state.isLoading) {
+                        Text("Connect test wallet")
+                    }
+                    OutlinedButton(modifier = Modifier.testTag("wallet-connect-phantom").heightIn(min = ActionHeight), onClick = onConnectPhantom,
+                        shape = ControlCorner, enabled = !state.isLoading) {
+                        Text("Connect with Phantom (deeplink)")
                     }
                 } else {
                     val label = if (state.confirmedThisSession) "Connected" else "Saved authorization"
