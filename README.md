@@ -8,6 +8,8 @@ QRious is a native Android app (Kotlin, Jetpack Compose) for the Solana Mobile /
 
 **APK SHA-256:** `37dd2d7479f0f6953821958b504a7c0620da5834bf09ba644f8f1f7683094af7`
 
+> **Testing status (read before installing).** Everything was tested on a software-emulated Android 11 emulator, **not on a physical Seeker or any physical phone**. Connect and sign message were approved by hand in the stock Solana Mobile Fake Wallet. The six Devnet payments used a Fake Wallet test build that signs and submits as soon as the request arrives, because manual approval on the slow emulator outlasted Devnet's blockhash window. **No stock consumer wallet (Phantom, Solflare, Seed Vault) has been tested.** The APK is a debug build, not release-signed, and payments are native SOL on Devnet only. Details are under [Honest limitations](#honest-limitations).
+
 ## Problem
 
 A payment QR sticker and the payment it encodes are two different things. The [FTC has warned about scammers placing their own QR codes over real ones](https://consumer.ftc.gov/consumer-alerts/2026/09/see-qr-code-parked-somewhere-dont-scan-ityet). Token QR codes have the same problem: a familiar name or symbol says nothing about the mint behind it. Most wallets open straight into a signing prompt, so people sign before checking the recipient, the amount, or whether the token has real liquidity.
@@ -61,7 +63,7 @@ Devnet transfers sent through the app (0.001 SOL each from `AHEhwx…hZCg` to `9
 | Backend tests (`npm test`) | 15 of 15 pass (proxy routes, pool filter, Seeker check, pay intent, web build) |
 | Android core scan-parser checks | 25 of 25 pass (`scripts/test-android-core.sh`) |
 | Devnet payments via the app | 6 finalized transactions (table above) |
-| MWA connect and sign message | Done with the stock Fake Wallet; screenshots 01–04 |
+| MWA connect and sign message | Done on the emulator with the stock Fake Wallet; screenshots 01–04. Not yet run on a physical Seeker or with a stock consumer wallet |
 | Screenshots | [docs/screenshots](docs/screenshots/README.md), captured with `adb screencap` |
 | Secret scan | gitleaks over all git history and the unzipped APK: no leaks; `scripts/check-apk.sh` passes (no CoinGecko key or header in the APK) |
 | Live proxy | `/api/token`, `/api/seeker`, `/api/pay/intent` and `assetlinks.json` checked on 14 Dec 2026 |
