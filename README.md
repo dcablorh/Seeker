@@ -8,7 +8,7 @@
 [![demo video: YouTube](https://img.shields.io/badge/demo%20video-YouTube-d73a49?style=flat-square)](https://youtu.be/Sr5w-Vqv0p8)
 [![track: Seeker Mobile Apps](https://img.shields.io/badge/track-Seeker%20Mobile%20Apps-5a4fcf?style=flat-square)](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/)
 [![tests: 15 backend, 25 core passing](https://img.shields.io/badge/tests-15%20backend,%2025%20core%20passing-brightgreen?style=flat-square)](#evidence)
-[![download: Devnet APK v0.4.2](https://img.shields.io/badge/download-Devnet%20APK%20v0.4.2-3ddc84?style=flat-square)](https://github.com/dcablorh/qrious/releases/tag/v0.4.2-hackathon)
+[![download: Devnet APK v0.4.3](https://img.shields.io/badge/download-Devnet%20APK%20v0.4.3-3ddc84?style=flat-square)](https://github.com/dcablorh/qrious/releases/tag/v0.4.3-hackathon)
 [![network: Solana Devnet](https://img.shields.io/badge/network-Solana%20Devnet-9945ff?style=flat-square)](#solana-and-mobile-wallet-adapter)
 [![data by: CoinGecko API](https://img.shields.io/badge/data%20by-CoinGecko%20API-8cc351?style=flat-square)](https://www.coingecko.com/en/api)
 
@@ -20,9 +20,13 @@
 
 QRious is a native Android app (Kotlin, Jetpack Compose) for the Solana Mobile / Seeker track. It decodes Solana Pay requests and token mints on the device, shows CoinGecko on-chain market and risk data for the token, and hands native SOL payments to the wallet over Mobile Wallet Adapter.
 
-[Download the Devnet APK (v0.4.2)](https://github.com/dcablorh/qrious/releases/download/v0.4.2-hackathon/qrious-v0.4.2-debug.apk) · [Release notes](https://github.com/dcablorh/qrious/releases/tag/v0.4.2-hackathon) · [Practice QR](docs/evidence/live-devnet-payment-qr.png) · [Screenshots](docs/screenshots/README.md)
+[Download the Devnet APK (v0.4.3)](https://github.com/dcablorh/qrious/releases/download/v0.4.3-hackathon/qrious-v0.4.3-debug.apk) · [Release notes](https://github.com/dcablorh/qrious/releases/tag/v0.4.3-hackathon) · [Practice QR](docs/evidence/live-devnet-payment-qr.png) · [Screenshots](docs/screenshots/README.md)
 
-**APK SHA-256:** `0dbac88baa4a0a97ce261b7336c9624810a8bffcc24282e5a849cd61c128c1a0`
+**APK SHA-256:** `e05919b5a5f18a3053346070fa4121db22d4a611397a34c3b41cf1bbb9f6c7b2`
+
+**Real-phone check:** on 15 Dec 2026 the app's **Connect with Phantom (deeplink)** button connected Phantom on one real Android phone and showed the connected address (`Connected: 41wq…V2gk`). That screenshot is the only real-phone check so far; it does not cover signing or payments. See [the screenshot](docs/evidence/phantom-real-phone-connect.jpg).
+
+<img src="docs/evidence/phantom-real-phone-connect.jpg" width="240" alt="QRious on a real Android phone showing a connected Phantom address">
 
 Submitted to the Superteam Earn **Long Tail** hackathon (Superteam x CoinGecko). Data by CoinGecko API.
 
@@ -72,9 +76,9 @@ QRious puts one review step in between. It shows what the code says (recipient, 
 
 ## Judge quick start
 
-1. Install the [v0.4.2 APK](https://github.com/dcablorh/qrious/releases/tag/v0.4.2-hackathon) on an Android device or emulator (`adb install qrious-v0.4.2-debug.apk`).
+1. Install the [v0.4.3 APK](https://github.com/dcablorh/qrious/releases/tag/v0.4.3-hackathon) on an Android device or emulator (`adb install qrious-v0.4.3-debug.apk`).
 2. Install a Devnet test wallet. We used the Solana Mobile [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/tree/main/android/fakewallet) (build it from that repo, or use any MWA wallet set to Devnet).
-3. Open QRious, tap **Wallet test**, then **Connect**. Approve **Authorize** in the wallet. The app shows the connected address and a Seeker Genesis Token / SKR check for it.
+3. Open QRious, tap **Wallet test**, then **Connect**. Approve **Authorize** in the wallet. The app shows the connected address and, when found, Seeker perk badges for it.
 4. Tap **Sign test message** and approve it in the wallet. QRious shows the returned signature. This is not a payment.
 5. Fund the wallet with a little Devnet SOL, open **More tools → Load Devnet SOL request** (or scan the [practice QR](docs/evidence/live-devnet-payment-qr.png)), check the 0.001 SOL preview, and tap **Review in Devnet wallet**. Approve in the wallet. The receipt shows the wallet-returned signature with an explorer link.
 6. For market data, tap **More tools → Look up SKR** (or paste any Solana mint, e.g. `So11111111111111111111111111111111111111112`).
@@ -139,7 +143,7 @@ QRious started from the [official Solana Mobile template](docs/official-template
 
 - Native Android app with its own package (`io.longtail.seeker.official`), no WebView.
 - Wallet access only through MWA; dApp identity published at `seeker-proxy.vercel.app/.well-known/assetlinks.json`.
-- SKR is the first live token in the lookup list, and connected users see whether they hold a Seeker Genesis Token and SKR.
+- SKR is the first live token in the lookup list, and connected users with a Seeker Genesis Token or an SKR balance see extra perk badges; everyone else sees a neutral note that Seeker perks are optional.
 - The APK is a debug build for the Devnet demo.
 
 ## Scope and limitations

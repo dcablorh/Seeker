@@ -11,8 +11,8 @@ android {
         applicationId = "io.longtail.seeker.official"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.2"
+        versionCode = 5
+        versionName = "0.4.3"
         val identityOrigin = providers.gradleProperty("seekerIdentityOrigin").orElse("https://seeker-proxy.vercel.app").get()
         require(Regex("https://[A-Za-z0-9.-]+").matches(identityOrigin)) { "Use a plain HTTPS identity origin you control." }
         resValue("string", "wallet_identity_uri", identityOrigin)

@@ -19,6 +19,7 @@ class PhantomLink(private val prefs: SharedPreferences, private val appUrl: Stri
         data class Signed(val signature: String, val verified: Boolean) : Result
         data class Sent(val signature: String) : Result
         data class Failed(val message: String) : Result
+        data class Cancelled(val kind: String) : Result
         data object Ignored : Result
     }
 
@@ -56,8 +57,10 @@ class PhantomLink(private val prefs: SharedPreferences, private val appUrl: Stri
     fun handle(uri: Uri): Result {
         if (!isRedirect(uri)) return Result.Ignored
         val kind = uri.lastPathSegment ?: return Result.Ignored
-        uri.getQueryParameter("errorCode")?.let {
-            return Result.Failed(uri.getQueryParameter("errorMessage")?.takeIf { m -> m.isNotBlank() } ?: "Phantom declined the request.")
+        uri.getQueryParameter("errorCode")?.let { code ->
+            val message = uri.getQueryParameter("errorMessage").orEmpty()
+            return if (isUserRejection(code, message)) Result.Cancelled(kind)
+            else Result.Failed(message.takeIf { it.isNotBlank() } ?: "Phantom could not complete the request.")
         }
         return try {
             val nonce = Base58.decode(uri.getQueryParameter("nonce") ?: return Result.Failed("Phantom returned no data."))
@@ -112,6 +115,10 @@ class PhantomLink(private val prefs: SharedPreferences, private val appUrl: Stri
     fun rememberAddress(address: String) {
         prefs.edit().putString(K_ADDRESS, address).apply()
     }
+
+    private fun isUserRejection(code: String, message: String): Boolean =
+        code == "4001" || message.contains("reject", true) || message.contains("denied", true) ||
+            message.contains("cancel", true) || message.contains("declin", true)
 
     private fun redirect(kind: String) = "$SCHEME://$HOST/$kind"
 

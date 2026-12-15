@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.refreshWalletAvailability()
+        model.onResumeFromWallet()
     }
 }
 
@@ -176,7 +177,7 @@ private fun WalletDemo(
                         Text("Saved on this device. The wallet must still approve any new request.",
                             style = MaterialTheme.typography.bodySmall)
                     }
-                    state.seekerSignals?.let { FieldStatus("Seeker signals", it, FieldTone.Info) }
+                    state.seekerSignals?.let { FieldStatus("Seeker perks", it, FieldTone.Info) }
                     Button(onClick = onSignMessage, shape = ControlCorner,
                         modifier = Modifier.heightIn(min = ActionHeight), enabled = !state.isLoading) {
                         Text("Sign test message")

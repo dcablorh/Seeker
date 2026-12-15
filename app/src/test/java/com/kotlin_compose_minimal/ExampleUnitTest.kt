@@ -95,4 +95,14 @@ class ExampleUnitTest {
         val tampered = expected.copyOf().also { it[20] = (it[20].toInt() xor 1).toByte() }
         assertEquals(null, NaclBox.open(sharedA, nonce, tampered))
     }
+
+    @Test
+    fun seekerPerksReadAsOptionalAndFormatBalances() {
+        assertEquals(io.longtail.seeker.SeekerClient.NO_PERKS, io.longtail.seeker.SeekerClient.describe(false, "0"))
+        assertTrue(io.longtail.seeker.SeekerClient.NO_PERKS.startsWith("Seeker perks are optional"))
+        assertEquals("Seeker Genesis Token \u2713", io.longtail.seeker.SeekerClient.describe(true, "0"))
+        assertEquals("SKR: 1,234.5", io.longtail.seeker.SeekerClient.describe(false, "1234.5"))
+        assertEquals("Seeker Genesis Token \u2713\nSKR: 5,254,837,131.53", io.longtail.seeker.SeekerClient.describe(true, "5254837131.530367"))
+        assertEquals("SKR: <0.01", io.longtail.seeker.SeekerClient.describe(false, "0.001"))
+    }
 }

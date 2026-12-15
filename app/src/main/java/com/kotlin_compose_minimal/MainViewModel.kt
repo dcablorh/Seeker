@@ -56,6 +56,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val mwa = MwaWallet(application, prefs)
     private val phantom = PhantomLink(prefs, application.getString(R.string.wallet_identity_uri))
 
+    /** Kind of Phantom request awaiting a redirect: connect, sign or send. */
+    private var pendingPhantom: String? = null
+
     private val _uiState = MutableStateFlow(WalletUiState())
     val uiState: StateFlow<WalletUiState> = _uiState.asStateFlow()
 
@@ -87,13 +90,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadSeekerSignals(address: String) = viewModelScope.launch {
-        _uiState.update { it.copy(seekerSignals = "Checking Seeker Genesis Token and SKR…") }
+        // The perks card stays hidden while loading and when the lookup fails; it never shows a guessed zero.
         val text = try {
             withContext(Dispatchers.IO) { SeekerClient.summary(DEFAULT_PROXY_ORIGIN, address) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            "Seeker Genesis Token and SKR check unavailable right now."
+            null
         }
         if (_uiState.value.address == address) _uiState.update { it.copy(seekerSignals = text) }
     }
@@ -160,7 +163,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun connectWithPhantom(host: ComponentActivity) {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(message = "Approve the connection in Phantom. You will return to QRious automatically.") }
-        launchPhantom(host, phantom.connectUri())
+        launchPhantom(host, phantom.connectUri(), "connect")
     }
 
     private fun signMessageWithPhantom(host: ComponentActivity) {
@@ -168,7 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val uri = phantom.signMessageUri(message.encodeToByteArray())
             ?: return _uiState.update { it.copy(message = "Connect Phantom again to sign.") }
         _uiState.update { it.copy(challenge = message, message = "Review the test message in Phantom. You will return to QRious automatically.") }
-        launchPhantom(host, uri)
+        launchPhantom(host, uri, "sign")
     }
 
     private fun payWithPhantom(host: ComponentActivity, origin: String, request: ScanInput) {
@@ -183,7 +186,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     prefs.edit().putString(K_PAY_NETWORK, fresh.network).apply()
                     _uiState.update { it.copy(paySummary = paySummary(fresh), challenge = fresh.disclaimer) }
-                    launchPhantom(host, uri)
+                    launchPhantom(host, uri, "send")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -199,10 +202,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun launchPhantom(host: ComponentActivity, uri: Uri) {
+    private fun launchPhantom(host: ComponentActivity, uri: Uri, kind: String) {
         try {
+            pendingPhantom = kind
             host.startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: Exception) {
+            pendingPhantom = null
             _uiState.update { it.copy(message = "Phantom could not be opened. Install Phantom and try again.") }
         }
     }
@@ -210,6 +215,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Called with the redirect Phantom opens after the user approves or declines. */
     fun onRedirect(uri: Uri?) {
         if (uri == null || !phantom.isRedirect(uri)) return
+        pendingPhantom = null
         when (val result = phantom.handle(uri)) {
             is PhantomLink.Result.Connected -> {
                 applyAddress(result.address, WalletSource.Phantom, confirmed = true)
@@ -227,7 +233,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val kind = if (_uiState.value.payRequest != null && _uiState.value.paySummary != null && _uiState.value.payResult == null) "pay" else "msg"
                 _uiState.update { if (kind == "pay") it.copy(payResult = result.message) else it.copy(message = result.message) }
             }
+            is PhantomLink.Result.Cancelled -> showCancelled(result.kind)
             PhantomLink.Result.Ignored -> Unit
+        }
+    }
+
+    /** Back in the app with no reply from Phantom (the sheet was closed): treat the pending request as cancelled. */
+    fun onResumeFromWallet() {
+        val kind = pendingPhantom ?: return
+        pendingPhantom = null
+        showCancelled(kind)
+    }
+
+    private fun showCancelled(kind: String) = _uiState.update {
+        when (kind) {
+            "send" -> it.copy(payResult = "Payment request cancelled in your wallet.", paySignatureReturned = false, work = null)
+            "sign" -> it.copy(message = "Signature request cancelled in your wallet.", challenge = null)
+            else -> it.copy(message = "Connection request cancelled in your wallet.")
         }
     }
 
