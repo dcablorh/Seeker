@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# AnyWalletSeekerLink builds the SDK wallet client by name.
+-keep class com.solanamobile.seekerconnect.android.MwaSeekerWallet { public <init>(...); }

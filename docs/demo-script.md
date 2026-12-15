@@ -4,8 +4,8 @@ The goal is to show what a payment code asks for, then prove the installed app c
 
 ## Prepare the device
 
-- Install the [released v0.4.0 Devnet APK](https://github.com/dcablorh/qrious/releases/download/v0.4.0-hackathon/qrious-v0.4.0-debug.apk) on a test Android device or emulator. Use a compatible test wallet, such as [Solana Mobile Fake Wallet v1](https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile%2Fwallet-adapter-mobile%402.3.0/fakewallet-v1-release.apk). Use a throwaway Devnet wallet, not a personal wallet.
-- Record from the released APK. The [existing emulator stills](screenshots/README.md) include a wallet prompt with the older app identity. Keep them as earlier evidence rather than presenting them as an exact v0.4.0 recording. Show the actual wallet prompt and its verification status. No wallet verification is implied by a returned message signature.
+- Install the [released v0.4.1 Devnet APK](https://github.com/dcablorh/qrious/releases/download/v0.4.1-hackathon/qrious-v0.4.1-debug.apk) on a test Android device or emulator. Use a compatible test wallet, such as [Solana Mobile Fake Wallet v1](https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile%2Fwallet-adapter-mobile%402.3.0/fakewallet-v1-release.apk). Use a throwaway Devnet wallet, not a personal wallet.
+- Record from the released APK. The [existing emulator stills](screenshots/README.md) include a wallet prompt with the older app identity. Keep them as earlier evidence rather than presenting them as an exact v0.4.1 recording. Show the actual wallet prompt and its verification status. No wallet verification is implied by a returned message signature.
 - Open the [practice QR](evidence/live-devnet-payment-qr.png) on a second screen, or paste the request contents from the [practice intent record](evidence/pay-intent-devnet.json). For market lookup, use **More tools → Look up SKR**.
 - Check that the recorder captures the wallet approval sheet and does not expose account setup or recovery details. Record narration or add it after capturing.
 
@@ -17,7 +17,7 @@ The goal is to show what a payment code asks for, then prove the installed app c
 | 0:08–0:22 | Scan the practice code. Show recipient, requested **0.001 SOL**, and Devnet. | “Here are the details the code actually contains. Nothing has been signed.” |
 | 0:22–0:36 | Look up SKR. Show a real returned quote, timestamp, and **Data by CoinGecko API**. | “This is market context for the exact mint, not a guarantee the token is safe.” |
 | 0:36–0:58 | Open wallet test. Choose **Connect**, approve **Authorize** in the wallet, then choose **Sign test message**. Show the wallet prompt and, if returned, the signature result. | “The wallet signs a Devnet test message. No payment is sent.” |
-| 0:58–1:05 | Hold on the result and show the release tag. | “This is the v0.4.0 Android build linked in the README.” |
+| 0:58–1:05 | Hold on the result and show the release tag. | “This is the v0.4.1 Android build linked in the README.” |
 
 Capture two to four stills from the same run: decoded request, live CoinGecko result, wallet approval, and signed-message result. Use the [screenshot folder](screenshots/) for real device captures only. If lookup, connection, or signing fails, show the actual error rather than inserting a mock result.
 

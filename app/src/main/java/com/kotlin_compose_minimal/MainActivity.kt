@@ -42,7 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kotlin_compose_minimal.ui.theme.KotlinComposeMinimalTheme
 import com.solanamobile.seekerconnect.WalletAvailability
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
-import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 import io.longtail.seeker.ActionHeight
 import io.longtail.seeker.ControlCorner
 import io.longtail.seeker.FieldHeading
@@ -114,7 +113,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                SeekerConnectDialogs(model.dialogs, darkTheme = isSystemInDarkTheme())
+                WalletDialogs(model.dialogs)
             }
         }
     }

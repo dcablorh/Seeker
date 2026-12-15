@@ -14,9 +14,7 @@ import com.solanamobile.seekerconnect.SeekerConnectConfig
 import com.solanamobile.seekerconnect.SeekerConnectException
 import com.solanamobile.seekerconnect.SeekerSignAndSendOptions
 import com.solanamobile.seekerconnect.WalletAvailability
-import com.solanamobile.seekerconnect.android.MwaSeekerLink
 import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
-import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
 import io.longtail.seeker.PayClient
 import io.longtail.seeker.ScanInput
 import io.longtail.seeker.SeekerClient
@@ -51,7 +49,7 @@ data class WalletUiState(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    val dialogs = SeekerConnectDialogState()
+    val dialogs = WalletDialogState()
 
     // Identity URI is the hosted Seeker proxy origin (serves /icon.png). Override with -PseekerIdentityOrigin.
     // See https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
@@ -60,8 +58,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         SeekerConnectConfig(
             identity = DappIdentity(appName, application.getString(R.string.wallet_identity_uri), "icon.png"),
             chain = "solana:devnet",
+            // Wallets such as Phantom can take 30-60 s to cold start; keep the local session open that long.
+            associationTimeoutMs = 120_000L,
         ),
-        MwaSeekerLink(application),
+        AnyWalletSeekerLink(application),
         SharedPreferencesAuthorizationCache(application),
         dialogs,
     )

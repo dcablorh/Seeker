@@ -1,12 +1,12 @@
 # QRious
 
-**Read a Solana QR code, see who gets paid and what the token is worth on CoinGecko, then sign on Devnet with your Seeker wallet.**
+**Read a Solana QR code, see who gets paid and what the token is worth on CoinGecko, then sign on Devnet with your Solana wallet (Seeker wallet or any Mobile Wallet Adapter wallet).**
 
 QRious is a native Android app (Kotlin, Jetpack Compose) for the Solana Mobile / Seeker track of the Long Tail hackathon. It decodes Solana Pay requests and token mints on the device, shows CoinGecko on-chain market and risk data for the token, and hands native SOL payments to the wallet over Mobile Wallet Adapter.
 
-[Download the Devnet APK (v0.4.0)](https://github.com/dcablorh/qrious/releases/download/v0.4.0-hackathon/qrious-v0.4.0-debug.apk) · [Release notes](https://github.com/dcablorh/qrious/releases/tag/v0.4.0-hackathon) · [Practice QR](docs/evidence/live-devnet-payment-qr.png) · [Screenshots](docs/screenshots/README.md)
+[Download the Devnet APK (v0.4.1)](https://github.com/dcablorh/qrious/releases/download/v0.4.1-hackathon/qrious-v0.4.1-debug.apk) · [Release notes](https://github.com/dcablorh/qrious/releases/tag/v0.4.1-hackathon) · [Practice QR](docs/evidence/live-devnet-payment-qr.png) · [Screenshots](docs/screenshots/README.md)
 
-**APK SHA-256:** `37dd2d7479f0f6953821958b504a7c0620da5834bf09ba644f8f1f7683094af7`
+**APK SHA-256:** `031c23387d737a6f9914f135bfbc8781045bf9d4f86de8b907012651b37861dc`
 
 > **Testing status (read before installing).** Everything was tested on a software-emulated Android 11 emulator, **not on a physical Seeker or any physical phone**. Connect and sign message were approved by hand in the stock Solana Mobile Fake Wallet. The six Devnet payments used a Fake Wallet test build that signs and submits as soon as the request arrives, because manual approval on the slow emulator outlasted Devnet's blockhash window. **No stock consumer wallet (Phantom, Solflare, Seed Vault) has been tested.** The APK is a debug build, not release-signed, and payments are native SOL on Devnet only. Details are under [Honest limitations](#honest-limitations).
 
@@ -18,7 +18,7 @@ QRious puts one review step in between. It shows what the code says (recipient, 
 
 ## Judge quick start
 
-1. Install the [v0.4.0 APK](https://github.com/dcablorh/qrious/releases/tag/v0.4.0-hackathon) on an Android device or emulator (`adb install qrious-v0.4.0-debug.apk`).
+1. Install the [v0.4.1 APK](https://github.com/dcablorh/qrious/releases/tag/v0.4.1-hackathon) on an Android device or emulator (`adb install qrious-v0.4.1-debug.apk`).
 2. Install a Devnet test wallet. We used the Solana Mobile [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/tree/main/android/fakewallet) (build it from that repo, or use any MWA wallet set to Devnet).
 3. Open QRious, tap **Wallet test**, then **Connect**. Approve **Authorize** in the wallet. The app shows the connected address and a Seeker Genesis Token / SKR check for it.
 4. Tap **Sign test message** and approve it in the wallet. QRious shows the returned signature. This is not a payment.

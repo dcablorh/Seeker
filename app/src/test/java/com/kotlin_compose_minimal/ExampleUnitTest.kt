@@ -64,4 +64,15 @@ class ExampleUnitTest {
         assertFalse(ScanInput.pubkey("1".repeat(44)))
         assertTrue(ScanInput.pubkey(ScanInput.WRAPPED_SOL))
     }
+
+    @Test
+    fun walletDialogCopyIsWalletNeutralForEveryFailure() {
+        Code.entries.forEach { code ->
+            val copy = walletDialogCopy(code)
+            assertTrue(copy.isNotBlank())
+            assertFalse("$code copy names one wallet brand", copy.contains("Seeker", ignoreCase = true))
+        }
+        assertFalse(WALLET_PROGRESS_TITLE.contains("Seeker", ignoreCase = true))
+        assertFalse(WALLET_PROGRESS_BODY.contains("Seeker", ignoreCase = true))
+    }
 }
